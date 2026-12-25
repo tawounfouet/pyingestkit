@@ -3002,7 +3002,7 @@
 <p>PyIngestKit 2.2.0 consolidates seven engineering and governance lots (LOT-31 to LOT-37) while preserving the exact 2.0 package root (<code>len(__all__) == 11</code>), provider Protocols, and 2.1 lifecycle governance contracts unchanged.</p>
 <h2 id="what-22-adds">What 2.2 adds</h2>
 <ul>
-<li><strong>CLI <code>pik</code> &amp; Autodiagnostics (LOT-31)</strong>: Standard library CLI (<code>pyingestkit.cli</code>), typed POSIX exit codes (<code>PikExitCode</code>), <code>pik doctor</code> runtime health checks, isolation and automated diagnostic formatting.</li>
+<li><strong>CLI <code>pik</code> &amp; Autodiagnostics (LOT-31)</strong>: CLI (<code>pyingestkit.cli</code>), installed with the <code>cli</code> extra (Typer, Rich and SQLAlchemy), typed POSIX exit codes (<code>ExitCode</code>), <code>pik doctor</code> runtime health checks, isolation and automated diagnostic formatting.</li>
 <li><strong>Root Hygiene &amp; Workspace Isolation (LOT-32)</strong>: Clean local environment isolation, dedicated <code>infra/</code> stack and elimination of transient artifacts.</li>
 <li><strong>Official Brand Identity (LOT-33)</strong>: Official SVG/PNG logos, favicons, modern design tokens in MkDocs Material, and unified documentation styling.</li>
 <li><strong>Secure OIDC Trusted Publishing (LOT-34)</strong>: GitHub Actions cryptographic workflow with Sigstore attestations, CycloneDX SBOM, SHA-256 checksums, and public consumer smoke verification.</li>
@@ -3014,7 +3014,7 @@
 <ul>
 <li><strong>Frozen 2.0 Root</strong>: <code>ArtifactReference</code>, <code>DatasetVersion</code>, <code>DatasetVersionReference</code>, <code>IngestionDefinition</code>, <code>IngestionResult</code>, <code>IngestionRun</code>, <code>IngestionRunId</code>, <code>IngestionRuntime</code>, <code>PublishedDataset</code>, <code>ResourceReference</code>, <code>Source</code> (11 symbols).</li>
 <li><strong>Additive 2.1 Governance</strong>: <code>pyingestkit.governance</code>, <code>retention</code>, and <code>rollback</code> namespaces remain intact.</li>
-<li><strong>Minimal Core Dependencies</strong>: Zero mandatory third-party dependencies in the core framework package.</li>
+<li><strong>Minimal Core Dependencies</strong>: Three mandatory dependencies: <code>pydantic</code>, <code>PyYAML</code> and <code>python-dotenv</code>.</li>
 </ul>
 <h2 id="provider-qualification">Provider Qualification</h2>
 <p>See <a href="../../reference/provider-compatibility-v2/">Provider Compatibility Matrix</a> for the 2.x support matrix.</p>

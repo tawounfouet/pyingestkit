@@ -3059,10 +3059,10 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"pyingestkit[http]==2.2.0"</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"pyingestkit[postgres]==2.2.0"</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"pyingestkit[s3]==2.2.0"</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"pyingestkit[excel]==2.2.0"</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"pyingestkit[parquet]==2.2.0"</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"pyingestkit[cli]==2.2.0"</span>
 </code></pre></div>
-<p>The base package does not require httpx, SQLAlchemy, psycopg, boto3, OpenPyXL, PyArrow or PyTransformKit.</p>
+<p>The <code>cli</code> extra is required by the <code>pik</code> command. The <code>excel</code> and <code>parquet</code> extras only serve the historical V1 parsers: there is no V2 decoder for these formats yet.</p>
+<p>The base package installs pydantic, PyYAML and python-dotenv. It does not require httpx, SQLAlchemy, psycopg, boto3, OpenPyXL, PyArrow, Typer, Rich or PyTransformKit.</p>
 <p>For the qualified support boundaries, see the <a href="../../reference/provider-compatibility-v2/">2.x provider compatibility matrix</a>.</p>
 <h2 id="install-from-a-checkout">Install from a checkout</h2>
 <p>For framework development:</p>
@@ -3071,7 +3071,7 @@
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>python3.12<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>.venv
 <a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="nb">source</span><span class="w"> </span>.venv/bin/activate
 <a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--upgrade<span class="w"> </span>pip
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s2">".[dev,http,postgres,s3,excel,parquet]"</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s2">".[dev,cli,http,postgres,s3,excel,parquet]"</span>
 </code></pre></div>
 <h2 id="verify-the-installation">Verify the installation</h2>
 <p>Verify the stable package version and V2 root imports:</p>
