@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/favicons/favicon.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
     
       <link rel="stylesheet" href="../../stylesheets/brand.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -998,6 +998,17 @@
     <span class="md-ellipsis">
       
         Saut d'Idempotence (idempotent=True)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#limites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limites
       
     </span>
   </a>
@@ -3067,6 +3078,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#limites" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limites
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3238,9 +3260,17 @@
 </code></pre></div>
 <h3 id="saut-didempotence-idempotenttrue">Saut d'Idempotence (<code>idempotent=True</code>)</h3>
 <p>Lorsque <code>idempotent=True</code> est spécifié dans <code>TargetLoadRequestV2</code> :
-1. L'adaptateur vérifie si un chargement avec statut <code>succeeded</code> existe déjà pour le tuple <code>(target_id, destination, dataset_version_id, mode)</code>.
-2. Si trouvé, le chargement est <strong>immédiatement sauté</strong>, sans émettre de flux <code>COPY</code> ni modifier la table cible.
-3. Le résultat renvoie un statut <code>SUCCEEDED</code> accompagné d'un diagnostic <code>target.postgres.skipped_idempotent</code>.</p>
+1. L'adaptateur prend un verrou sur la destination, puis cherche la demande dans la table technique, dans la même transaction que l'écriture. Deux demandes identiques simultanées n'écrivent donc qu'une fois.
+2. La demande est identifiée par <code>(target_id, dataset_id, dataset_version_id, mode)</code>, avec en plus <code>key_columns</code> et <code>update_columns</code> pour <code>UPSERT</code> et <code>MERGE</code>.
+3. En <code>APPEND</code>, tout chargement antérieur identique compte. Dans les autres modes, seul le <strong>dernier chargement réussi</strong> de la destination compte : revenir à une version antérieure la recharge bien.
+4. Si la demande est déjà satisfaite, le chargement est <strong>sauté</strong>, sans émettre de flux <code>COPY</code> ni modifier la table cible. Si la table technique est illisible, rien n'est écrit et le résultat porte le code <code>target.postgres.admission_unavailable</code>.
+5. Le résultat d'un saut renvoie un statut <code>SUCCEEDED</code> accompagné d'un diagnostic <code>target.postgres.skipped_idempotent</code>.</p>
+<h3 id="limites">Limites</h3>
+<ul>
+<li>Les chargements vers une même table s'exécutent l'un après l'autre. Ceux vers des tables différentes restent parallèles.</li>
+<li>Les écritures faites hors de PyIngestKit ne sont pas vues : après une modification manuelle de la table, utilisez <code>idempotent=False</code>.</li>
+<li>Désignez toujours une table de la même façon : <code>schema="public"</code> et <code>schema=None</code> comptent comme deux destinations.</li>
+</ul>
 <hr />
 <h2 id="5-recommandations-de-performance">5. Recommandations de Performance</h2>
 <ol>
@@ -3334,7 +3364,7 @@
       <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.indexes", "navigation.top", "search.suggest", "search.highlight", "content.code.copy", "content.action.edit"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
-      <script src="../../assets/javascripts/bundle.c21346df.min.js"></script>
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>
