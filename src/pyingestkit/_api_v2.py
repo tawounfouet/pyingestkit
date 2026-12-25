@@ -23,7 +23,22 @@ unchanged RC contract to the stable 2.0.0 release after full requalification.
 LOT-23 opens the additive 2.1 line with provider-neutral publication/lifecycle
 governance domain values and ports while preserving every frozen 2.0 surface.
 LOT-24 adds the durable lifecycle ledger with in-memory reference semantics and
-PostgreSQL persistence/restart recovery without changing the LOT-23 contracts.\nLOT-25 adds opt-in filesystem compare-and-swap publication with ABA-safe revisions,\ninter-process locking and reconciliation while preserving the frozen 2.0 publisher.\nLOT-26 adds endpoint-qualified S3 conditional publication using provider-enforced\ncreate-if-absent and compare-and-replace semantics without exposing ETags.\nLOT-27 adds deterministic retention planning, durable version holds and guarded\nfilesystem/S3 garbage collection with stale-plan detection and reconciliation.\nLOT-28 adds governed rollback to immutable historical versions, LOT-29\nqualifies the complete 2.1 governance contract across providers, crashes,\nrestarts and built artifacts without adding new architecture, and LOT-30\npromotes that unchanged release candidate to PyIngestKit 2.1.0 stable.\n"""
+PostgreSQL persistence/restart recovery without changing the LOT-23 contracts.
+LOT-25 adds opt-in filesystem compare-and-swap publication with ABA-safe revisions,
+inter-process locking and reconciliation while preserving the frozen 2.0 publisher.
+LOT-26 adds endpoint-qualified S3 conditional publication using provider-enforced
+create-if-absent and compare-and-replace semantics without exposing ETags.
+LOT-27 adds deterministic retention planning, durable version holds and guarded
+filesystem/S3 garbage collection with stale-plan detection and reconciliation.
+LOT-28 adds governed rollback to immutable historical versions, LOT-29
+qualifies the complete 2.1 governance contract across providers, crashes,
+restarts and built artifacts without adding new architecture, and LOT-30
+promotes that unchanged release candidate to PyIngestKit 2.1.0 stable.
+LOT-31 to LOT-37 form the 2.2 line: the ``pik`` CLI and its diagnostics (LOT-31),
+repository layout (LOT-32), brand assets (LOT-33), the release workflow (LOT-34),
+replay from historical provenance (LOT-35), PostgreSQL staging with UPSERT and
+MERGE (LOT-36), and hardened HTTP acquisition with OAuth 2.0 (LOT-37).
+"""
 
 from __future__ import annotations
 

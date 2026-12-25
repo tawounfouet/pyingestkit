@@ -30,6 +30,21 @@ def test_missing_dependencies_returns_11_and_clean_message(
     assert 'pip install "pyingestkit[cli]"' in captured.err
 
 
+def test_missing_sqlalchemy_is_reported_instead_of_crashing(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The default metadata store needs SQLAlchemy, so every command does."""
+
+    def mock_find_spec(name: str) -> MagicMock | None:
+        return None if name == "sqlalchemy" else MagicMock()
+
+    with patch("importlib.util.find_spec", side_effect=mock_find_spec):
+        exit_code = bootstrap.main(argv=["--help"])
+
+    assert exit_code == int(ExitCode.MISSING_OPTIONAL_DEPENDENCY)
+    assert "PyIngestKit CLI dependencies missing: sqlalchemy" in capsys.readouterr().err
+
+
 def test_broken_pipe_is_intercepted_gracefully() -> None:
     """BrokenPipeError should cleanly return ExitCode.BROKEN_PIPE without traceback."""
     with patch("pyingestkit.cli.app.app", side_effect=BrokenPipeError):

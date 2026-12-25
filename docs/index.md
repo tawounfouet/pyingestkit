@@ -45,7 +45,7 @@ It is intentionally not a scheduler, distributed worker platform, generic DAG en
 
 - compact V2 root centered on `IngestionDefinition`, `IngestionRuntime`, `Source` and portable references;
 - durable immutable RAW evidence with provenance;
-- CSV / JSON(L) decoding and format-specific optional providers;
+- CSV / JSON(L) decoding;
 - validation and quality evidence;
 - immutable `DatasetVersion` identity and explicit publication;
 - strict replay without silent source reacquisition;
@@ -58,13 +58,13 @@ It is intentionally not a scheduler, distributed worker platform, generic DAG en
 - explicit V1 → V2 semantic migration rather than compatibility aliases;
 - additive 2.1 lifecycle governance with durable ledgers, CAS publication, retention/holds, guarded GC and rollback.
 
-See the [2.1 release notes](releases/v2.1.0.md), [provider compatibility matrix](reference/provider-compatibility-v2.md) and [stable qualification](releases/v2.1.0-qualification.md).
+See the [2.2 release notes](releases/v2.2.0.md), [provider compatibility matrix](reference/provider-compatibility-v2.md) and [stable qualification](releases/v2.1.0-qualification.md).
 
 ## Start here
 
 ### New 2.x users
 
-1. [Install PyIngestKit 2.1](getting-started/installation.md).
+1. [Install PyIngestKit 2.2](getting-started/installation.md).
 2. Run the [2.x Quickstart](getting-started/quickstart.md).
 3. Review the [2.x provider compatibility matrix](reference/provider-compatibility-v2.md).
 4. Read the [architecture overview](architecture/overview.md).

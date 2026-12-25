@@ -12,7 +12,7 @@ from pathlib import Path
 
 from pyingestkit.cli.exit_codes import ExitCode
 
-CLI_DEPENDENCIES = ("typer", "rich")
+CLI_DEPENDENCIES = ("typer", "rich", "sqlalchemy")
 MISSING_DEPENDENCY_EXIT_CODE = int(ExitCode.MISSING_OPTIONAL_DEPENDENCY)
 
 _PROFILE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -91,8 +91,7 @@ def main(argv: Sequence[str] | None = None, prog_name: str | None = None) -> int
         deps = ", ".join(missing)
         print(
             f"PyIngestKit CLI dependencies missing: {deps}.\n"
-            'Install CLI dependencies via: pip install "pyingestkit[cli]" '
-            "or pip install typer rich",
+            'Install CLI dependencies via: pip install "pyingestkit[cli]"',
             file=sys.stderr,
         )
         return MISSING_DEPENDENCY_EXIT_CODE

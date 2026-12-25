@@ -130,6 +130,7 @@ pik replay -d orders -v sha256-7f034c6b... --publish --json
   "lineage_id": "c33a071884304b2ebacc7e4b42518170",
   "matched": true,
   "origin_raw_checksum": "d1efbdbd801abb6872ab799a86e51b10e209d0020be968cffca5de4d2597d112",
+  "publication_error": null,
   "publication_operation_id": "7c94f971-473c-45c6-a547-ac0a595ba639",
   "publication_status": "succeeded",
   "published": true,
@@ -141,6 +142,19 @@ pik replay -d orders -v sha256-7f034c6b... --publish --json
   "version_id": "sha256-7f034c6b5e843a3e90f11b3fcb44d7b4a9ca3f5e14c9bf46ecd11fb66e17754c"
 }
 ```
+
+### Exit Codes
+
+With `--publish`, the exit code reports the publication, not only the replay:
+
+| Code | Meaning | What to do |
+| :--- | :--- | :--- |
+| `0` | Published | Nothing |
+| `1` | The replay could not be resolved or did not succeed; nothing was published | Read the error message |
+| `2` | Invalid options | Fix the command |
+| `3` | Publication failed, for example because another process held the lock; nothing was published | Read the reason, then run again |
+| `5` | Another publication happened first; nothing was published | Check the current version before running again |
+| `6` | The version may or may not be published | Check the current version before doing anything else |
 
 ---
 

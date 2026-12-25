@@ -13,6 +13,8 @@ class ExitCode(IntEnum):
     VALIDATION_ERROR = 2  # Échec de validation statique (configuration, job, schéma)
     EXECUTION_FAILURE = 3  # Échec d'exécution du job d'ingestion
     SECURITY_ERROR = 4  # Violation de sécurité (path traversal, fuite de secret)
+    PUBLICATION_CONFLICT = 5  # Une autre publication a eu lieu entre-temps : rien n'est publié
+    PUBLICATION_UNCERTAIN = 6  # Publication peut-être effectuée : vérifier avant de relancer
     MISSING_OPTIONAL_DEPENDENCY = (
         11  # Extra ou dépendance optionnelle manquante (cli, postgres, s3)
     )

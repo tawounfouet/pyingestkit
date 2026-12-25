@@ -33,9 +33,9 @@ It focuses strictly on **how to ingest data reliably** — preserving durable RA
 ## ⚡ Highlights
 
 - 🛡️ **Governed CAS Publication** — Atomic compare-and-swap with durable ledgers (PostgreSQL / Memory), retention holds, guarded GC, and governed rollback.
-- 📦 **Zero-Bloat Core** — Pure standard library core by default. Heavy connectors (`psycopg`, `boto3`, `httpx`, `pyarrow`) are strictly opt-in extras.
+- 📦 **Zero-Bloat Core** — Three light dependencies by default (`pydantic`, `PyYAML`, `python-dotenv`). Connectors (`psycopg`, `boto3`, `httpx`) and the CLI are opt-in extras.
 - 🔄 **Strict Deterministic Replay** — Replay runs from verified historical RAW artifacts; never silently re-fetches live external sources.
-- 🩺 **Built-in CLI & Self-Diagnostics** — Standardized `pik` command line with instant environment health check via `pik doctor`.
+- 🩺 **Built-in CLI & Self-Diagnostics** — Standardized `pik` command line with instant environment health check via `pik doctor` (extra `cli`).
 
 ---
 
@@ -44,50 +44,76 @@ It focuses strictly on **how to ingest data reliably** — preserving durable RA
 ### 1. Installation
 
 ```bash
-# Base framework (zero heavy dependencies)
+# Base framework
 pip install pyingestkit
 
 # Or with specific providers
 pip install "pyingestkit[postgres,s3,http]"
+
+# Or with the `pik` command line
+pip install "pyingestkit[cli]"
 ```
 
 ### 2. Run an Ingestion Pipeline
 
+Create `customers.csv`:
+
+```csv
+customer_id,name
+1,Ada
+2,Grace
+```
+
+Then run this program from the same folder:
+
 ```python
 from pathlib import Path
+
 from pyingestkit import IngestionDefinition, IngestionRuntime, Source
-from pyingestkit.adapters.filesystem import FileArtifactStore, FileSourceConnector
+from pyingestkit.adapters.filesystem import (
+    FileAccessPolicy,
+    FileArtifactStore,
+    FileDatasetVersionStore,
+    FileSourceConnector,
+)
 from pyingestkit.application.decoders import DecoderRegistry
 from pyingestkit.application.sources import SourceRegistry
 from pyingestkit.decoders import CsvDecoder
-from pyingestkit.stores import FileDatasetVersionStore
 
-root = Path("./.pyingest")
+base = Path.cwd()
+root = base / ".pyingest"
+
+sources = SourceRegistry()
+sources.register(FileSourceConnector(policy=FileAccessPolicy(allowed_roots=(base,))))
+decoders = DecoderRegistry()
+decoders.register(CsvDecoder())
 
 runtime = IngestionRuntime(
-    sources=SourceRegistry([FileSourceConnector()]),
-    decoders=DecoderRegistry([CsvDecoder()]),
+    sources=sources,
+    decoders=decoders,
     artifacts=FileArtifactStore(root=root / "artifacts"),
     versions=FileDatasetVersionStore(root=root / "datasets"),
 )
 
 result = runtime.run(
     IngestionDefinition(
-        name="customers_pipeline",
-        source=Source.file(path="./data/customers.csv"),
+        name="customers",
+        source=Source.file(path=str(base / "customers.csv")),
         decoder="csv",
         dataset="customers",
     )
 )
 
-print(f"Status: {result.status.value} | Version: {result.version_id}")
+if not result.succeeded:
+    raise SystemExit(result.failure.message_summary)
+print(result.status.value, result.dataset_version.version_id)
 ```
 
 ---
 
 ## 🛠️ CLI: `pik`
 
-PyIngestKit includes a fast CLI with zero runtime overhead on startup:
+The CLI needs the `cli` extra: `pip install "pyingestkit[cli]"`.
 
 ```bash
 # Run system and environment diagnostics
@@ -103,12 +129,13 @@ pik doctor --json
 
 | Extra | Capabilities | Drivers Installed |
 | :--- | :--- | :--- |
-| `pyingestkit` *(base)* | Core runtime, Filesystem, Memory, CSV, JSON(L) | Standard library |
-| `pyingestkit[http]` | Robust HTTP(S) acquisition with retry policies | `httpx` |
+| `pyingestkit` *(base)* | Core runtime, Filesystem, Memory, CSV, JSON(L) | `pydantic`, `PyYAML`, `python-dotenv` |
+| `pyingestkit[cli]` | `pik` command line | `typer`, `rich`, `sqlalchemy` |
+| `pyingestkit[http]` | Robust HTTP(S) acquisition with retry policies | `httpx`, `httpcore` |
 | `pyingestkit[postgres]`| PostgreSQL targets, staging & publication ledger | `psycopg`, `sqlalchemy` |
 | `pyingestkit[s3]` | S3 / MinIO / Ceph / R2 object storage artifacts | `boto3` |
-| `pyingestkit[parquet]` | High-performance Parquet format decoder | `pyarrow` |
-| `pyingestkit[excel]` | Excel `.xlsx` / `.xls` spreadsheets decoding | `openpyxl` |
+| `pyingestkit[parquet]` | V1 `ParquetParser` only, no V2 decoder yet | `pyarrow` |
+| `pyingestkit[excel]` | V1 `ExcelParser` only (`.xlsx`), no V2 decoder yet | `openpyxl` |
 
 ---
 
@@ -117,7 +144,7 @@ pik doctor --json
 - 📖 **Official Documentation :** [https://tawounfouet.github.io/pyingestkit/](https://tawounfouet.github.io/pyingestkit/)
 - 🏛️ **Architecture & RFC-001 :** [RFC-001 Publication & Lifecycle Governance](docs/rfc/RFC-001-publication-lifecycle-governance.md)
 - 🚀 **Migration Guide (V1 → V2) :** [Migration Guide](docs/guides/migrate-v1-to-v2.md)
-- 📝 **Changelog & Releases :** [Release Notes](docs/releases/v2.1.0.md)
+- 📝 **Changelog & Releases :** [Release Notes](docs/releases/v2.2.0.md)
 
 ---
 

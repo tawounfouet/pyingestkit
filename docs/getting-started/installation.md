@@ -31,11 +31,12 @@ The base 2.x installation is provider-neutral. Install only the provider familie
 python -m pip install "pyingestkit[http]==2.2.0"
 python -m pip install "pyingestkit[postgres]==2.2.0"
 python -m pip install "pyingestkit[s3]==2.2.0"
-python -m pip install "pyingestkit[excel]==2.2.0"
-python -m pip install "pyingestkit[parquet]==2.2.0"
+python -m pip install "pyingestkit[cli]==2.2.0"
 ```
 
-The base package does not require httpx, SQLAlchemy, psycopg, boto3, OpenPyXL, PyArrow or PyTransformKit.
+The `cli` extra is required by the `pik` command. The `excel` and `parquet` extras only serve the historical V1 parsers: there is no V2 decoder for these formats yet.
+
+The base package installs pydantic, PyYAML and python-dotenv. It does not require httpx, SQLAlchemy, psycopg, boto3, OpenPyXL, PyArrow, Typer, Rich or PyTransformKit.
 
 For the qualified support boundaries, see the [2.x provider compatibility matrix](../reference/provider-compatibility-v2.md).
 
@@ -49,7 +50,7 @@ cd pyingestkit
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -e ".[dev,http,postgres,s3,excel,parquet]"
+python -m pip install -e ".[dev,cli,http,postgres,s3,excel,parquet]"
 ```
 
 ## Verify the installation

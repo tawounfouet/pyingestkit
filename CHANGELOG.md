@@ -19,6 +19,11 @@ All notable changes to PyIngestKit are documented here.
   - Redirects 303, and 301 or 302 after a `POST`, continue as a `GET` without a body.
   - Query parameters such as `client_secret`, `refresh_token`, `key` or `code` no longer reach the persisted provenance, and the default client no longer logs URLs.
   - A DNS failure on a `.test` or `.example` host is reported instead of being answered with a hard-coded address.
+- **First use**:
+  - The README and quickstart examples run as published. CI runs them against the built wheel in a clean environment.
+  - `pik replay --publish` no longer exits with 0 when nothing was published: 5 for a conflict, 3 for a failure, 6 when the outcome is uncertain. The JSON output adds `publication_error`.
+  - `pip install "pyingestkit[cli]"` is enough to run `pik`: the extra now declares SQLAlchemy, without which every command crashed. If a dependency is missing, `pik` says so and exits with 11.
+  - The documentation states the three base dependencies, the `cli` extra required by `pik`, and that Excel and Parquet are only read by the V1 parsers.
 
 ### Changed
 
