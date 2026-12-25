@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -96,11 +97,13 @@ def test_replay_cli_help() -> None:
     runner = CliRunner()
     result = runner.invoke(app, ["replay", "--help"])
     assert result.exit_code == 0
-    assert "--dataset" in result.output
-    assert "-d" in result.output
-    assert "--version" in result.output
-    assert "-v" in result.output
-    assert "--publish" in result.output
+    # Rich forces colours on GitHub Actions and styles "--" apart from the option name.
+    output = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+    assert "--dataset" in output
+    assert "-d" in output
+    assert "--version" in output
+    assert "-v" in output
+    assert "--publish" in output
 
 
 def test_replay_cli_version_requires_dataset() -> None:

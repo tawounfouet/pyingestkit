@@ -154,9 +154,16 @@ LIMIT 5;
 
 ### Saut d'Idempotence (`idempotent=True`)
 Lorsque `idempotent=True` est spécifié dans `TargetLoadRequestV2` :
-1. L'adaptateur vérifie si un chargement avec statut `succeeded` existe déjà pour le tuple `(target_id, destination, dataset_version_id, mode)`.
-2. Si trouvé, le chargement est **immédiatement sauté**, sans émettre de flux `COPY` ni modifier la table cible.
-3. Le résultat renvoie un statut `SUCCEEDED` accompagné d'un diagnostic `target.postgres.skipped_idempotent`.
+1. L'adaptateur prend un verrou sur la destination, puis cherche la demande dans la table technique, dans la même transaction que l'écriture. Deux demandes identiques simultanées n'écrivent donc qu'une fois.
+2. La demande est identifiée par `(target_id, dataset_id, dataset_version_id, mode)`, avec en plus `key_columns` et `update_columns` pour `UPSERT` et `MERGE`.
+3. En `APPEND`, tout chargement antérieur identique compte. Dans les autres modes, seul le **dernier chargement réussi** de la destination compte : revenir à une version antérieure la recharge bien.
+4. Si la demande est déjà satisfaite, le chargement est **sauté**, sans émettre de flux `COPY` ni modifier la table cible. Si la table technique est illisible, rien n'est écrit et le résultat porte le code `target.postgres.admission_unavailable`.
+5. Le résultat d'un saut renvoie un statut `SUCCEEDED` accompagné d'un diagnostic `target.postgres.skipped_idempotent`.
+
+### Limites
+- Les chargements vers une même table s'exécutent l'un après l'autre. Ceux vers des tables différentes restent parallèles.
+- Les écritures faites hors de PyIngestKit ne sont pas vues : après une modification manuelle de la table, utilisez `idempotent=False`.
+- Désignez toujours une table de la même façon : `schema="public"` et `schema=None` comptent comme deux destinations.
 
 ---
 

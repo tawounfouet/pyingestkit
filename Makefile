@@ -34,7 +34,7 @@ test:
 	PYTHONPATH=src:examples/plugin_package/src pytest
 
 test-v2:
-	PYTHONPATH=src pytest -q tests/architecture tests/contract/public_api tests/unit/v2 tests/conformance/v2 tests/integration/v2 tests/migration/v2
+	PYTHONPATH=src pytest -q tests/architecture tests/contract/public_api tests/unit/v2 tests/conformance/v2 tests/integration/v2 tests/migration/v2 tests/unit/cli
 
 test-demo:
 	PYTHONPATH=src:examples/plugin_package/src python -m unittest discover -s examples/plugin_package/tests -v
