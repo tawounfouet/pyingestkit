@@ -94,8 +94,8 @@ Successful HTTP acquisition records only the following portable values:
 - response size;
 - SHA-256.
 
-Sensitive query parameters introduced by a redirect are removed before any URL
-crosses the persistence boundary.
+Since 2.2.1, only the query parameters listed in
+`HttpAccessPolicy.persisted_query_parameters` cross the persistence boundary.
 
 Arbitrary response headers are not persisted.
 
@@ -103,6 +103,9 @@ Arbitrary response headers are not persisted.
 
 LOT-13 retries a bounded set of transient statuses plus timeout/transport
 failures.
+
+Since 2.2.1, `POST` and `PUT` requests are sent once unless the source declares
+the metadata `http_idempotent` as `true`.
 
 The default retry statuses are:
 

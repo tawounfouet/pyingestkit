@@ -199,9 +199,6 @@ class AntiSsrfValidator:
                 proto=socket.IPPROTO_TCP,
             )
         except socket.gaierror as exc:
-            if clean_host.endswith(".test") or clean_host.endswith(".example"):
-                # RFC 2606 reserved test domains used in offline unit/mock test suites
-                return ("93.184.216.34",)
             raise SsrfSecurityError(
                 f"DNS resolution failed for host {clean_host!r}: {exc}."
             ) from exc

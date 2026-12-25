@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import socket
+
 import pytest
 
 from pyingestkit.adapters.http._ssrf import (
@@ -184,3 +186,16 @@ def test_ssrf_connector_blocks_redirect_to_cloud_metadata() -> None:
     assert result.status is AcquisitionStatus.FAILED
     assert result.failure is not None
     assert result.failure.error_code == "acquisition.http.redirect_forbidden"
+
+
+@pytest.mark.parametrize("host", ["api.example.test", "service.example"])
+def test_ssrf_reports_dns_failure_for_reserved_test_domains(
+    host: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def failing_dns(*_args: object, **_kwargs: object) -> None:
+        raise socket.gaierror(socket.EAI_NONAME, "Name or service not known")
+
+    monkeypatch.setattr(socket, "getaddrinfo", failing_dns)
+
+    with pytest.raises(SsrfSecurityError, match="DNS resolution failed"):
+        AntiSsrfValidator().resolve_and_validate(host)

@@ -1,244 +1,222 @@
-# Guide Pratique : Acquisition HTTP Avancée, Durcissement Anti-SSRF & OAuth 2.0
+# Guide pratique : acquisition HTTP, protection anti-SSRF et OAuth 2.0
 
-Ce guide détaille l'utilisation avancée de l'adaptateur source `HttpSourceV2` pour sécuriser vos flux d'ingestion d'API contre les attaques SSRF (Server-Side Request Forgery) et DNS Rebinding, exécuter des requêtes avec méthodes et charges utiles (`POST`/`PUT`), et gérer de façon transparente le cycle de vie des jetons d'authentification OAuth 2.0.
+Ce guide montre comment lire une ressource HTTP(S) avec `HttpSourceConnector`, limiter les destinations avec `HttpAccessPolicy`, envoyer une requête `POST` ou `PUT`, et s'authentifier avec OAuth 2.0.
 
----
+Installez l'extra HTTP : `pip install "pyingestkit[http]"`.
 
-## 1. Vue d'Ensemble & Architecture de Sécurité Anti-SSRF
-
-Dans un environnement Data Lakehouse, un connecteur d'ingestion HTTP est amené à consommer des API partenaires ou des webhooks dont les URL peuvent être paramétrées de manière dynamique. Sans protection active, le système est exposé aux vecteurs d'attaque SSRF :
-1. **Pénétration d'infrastructures internes** : Réseau privé RFC 1918 (ex: `10.0.0.0/8`, `192.168.0.0/16`).
-2. **Exfiltration d'identifiants de calcul cloud** : Endpoint de métadonnées d'instance (AWS/GCP/Azure link-local `169.254.169.254`).
-3. **Contournement par DNS Rebinding (TOCTOU)** : Résolution initiale vers une IP publique valide, puis bascule vers `127.0.0.1` au moment de la connexion TCP.
-
-Pour contrer ces risques au niveau transport, PyIngestKit applique un **ancrage d'adresse IP (IP-pinning)** combiné à un adaptateur réseau personnalisé au niveau de la couche socket :
-
-```mermaid
-flowchart TD
-    A["HttpSourceV2.acquire(request)"] --> B["Extraction URL & Méthode<br/>(GET, POST, PUT + Payload)"]
-    B --> C["AntiSsrfValidator.resolve_and_validate()<br/>Vérification Schéma (http/https)"]
-    C --> D["Résolution DNS & Validation IP<br/>Interdiction Loopback, RFC 1918, Cloud Metadata"]
-    D -. IP Privée / Dangereuse .-> E["Levée SsrfSecurityError<br/>Interruption Immédiate"]
-    D --> F["SsrfSafeNetworkBackend.connect_tcp()<br/>Connexion directe à l'IP validée (IP-pinning)"]
-    F --> G["Handshake TLS stream.start_tls()<br/>SNI & Validation Certificat sur Hostname d'Origine"]
-    G --> H["Emission Requête HTTP & Détection 401"]
-    H -. Réponse 401 .-> I["OAuthTokenManager.refresh()<br/>Rejeu Unique Sécurisé"]
-    H --> J["Flux de Réponse & Empreinte SHA-256"]
-```
-
-```text
-┌────────────────────────────────────────────────────────┐
-│ HttpSourceV2.acquire(request)                          │
-└───────────────────────────┬────────────────────────────┘
-                            │
-                            ▼
-┌────────────────────────────────────────────────────────┐
-│ Résolution & Validation : AntiSsrfValidator            │
-│ - Vérification stricte du schéma (http / https)        │
-│ - Résolution DNS vers adresse IP canonique             │
-│ - Blocage : Loopback, Metadata (169.254), RFC 1918     │
-└─────────────┬────────────────────────────┬─────────────┘
-              │ (IP Rejetée)               │ (IP Publique Validée)
-              ▼                            ▼
-┌──────────────────────────┐ ┌──────────────────────────────────────────────┐
-│ Levée SsrfSecurityError  │ │ SsrfSafeNetworkBackend.connect_tcp           │
-│ Interruption immédiate,  │ │ Connexion socket directe sur IP validée      │
-│ Pas de trafic réseau     │ │ (Immunité totale contre le DNS Rebinding)    │
-└──────────────────────────┘ └──────────────────────┬───────────────────────┘
-                                                    │
-                                                    ▼
-                             ┌──────────────────────────────────────────────┐
-                             │ Handshake TLS stream.start_tls               │
-                             │ Validation certificat et SNI sur le hostname │
-                             └──────────────────────┬───────────────────────┘
-                                                    │
-                                                    ▼
-                             ┌──────────────────────────────────────────────┐
-                             │ Exécution Requête & Contrôle Statut HTTP     │
-                             └──────────────┬───────────────────────────────┘
-                                            │ (401 Unauthorized détecté)
-                                            ▼
-                             ┌──────────────────────────────────────────────┐
-                             │ OAuthTokenManager : Invalidation & Refresh   │
-                             │ Rejeu unique avec nouveau jeton d'accès      │
-                             └──────────────────────────────────────────────┘
-```
+Les blocs Python de cette page sont exécutés par la suite de tests, avec un faux serveur à la place du réseau.
 
 ---
 
-## 2. Configuration de la Politique d'Accès Anti-SSRF
-
-Par défaut, l'adaptateur `HttpSourceV2` bloque toute communication vers les adresses IP privées, de bouclage, de métadonnées cloud et de multidiffusion.
-
-### Politique Stricte par Défaut
+## 1. Lire une ressource
 
 ```python
-from pyingestkit.adapters.http import HttpAccessPolicy, HttpSourceV2
-
-# Politique par défaut : seules les IP publiques sont autorisées
-policy = HttpAccessPolicy()
-
-source = HttpSourceV2(
-    source_id="api.partner.inventory",
-    access_policy=policy,
-)
-```
-
-### Autorisation Contrôlée de Réseaux Internes
-
-Pour des scénarios d'ingestion inter-services dans un VPC ou un environnement de test local, il est possible d'ajuster la politique de manière explicite :
-
-```python
-from pyingestkit.adapters.http import HttpAccessPolicy, HttpSourceV2
-
-# Autorisation ciblée d'un sous-réseau interne sécurisé
-policy = HttpAccessPolicy(
-    allow_private_networks=False,
-    allowed_ip_ranges=("10.150.0.0/16",), # Seule cette plage privée est débloquée
-    allowed_schemes=("https",),          # Restriction au protocole HTTPS
-)
-
-source = HttpSourceV2(
-    source_id="api.internal.erp",
-    access_policy=policy,
-)
-```
-
----
-
-## 3. Requêtes d'Acquisition avec Méthodes et Payloads (`POST`, `PUT`)
-
-De nombreuses API modernes requièrent une méthode `POST` avec un corps JSON pour lancer des requêtes de recherche complexes ou paginées.
-
-Les paramètres de la requête sont transmis de façon standardisée via le champ `metadata` de l'objet `Source` :
-
-```python
-import json
-from pyingestkit.adapters.http import HttpSourceV2
-from pyingestkit.domain.acquisition import AcquisitionRequestV2
+from pyingestkit.adapters.http import HttpAccessPolicy, HttpSourceConnector
+from pyingestkit.domain.acquisition import AcquisitionRequest, AcquisitionStatus
 from pyingestkit.domain.runtime import CorrelationContext
 from pyingestkit.domain.shared import IngestionRunId
 from pyingestkit.domain.sources import Source
 
-# 1. Définition du corps de requête (Search Filter API)
-search_payload = {
-    "filter": {"updated_since": "2026-10-01T00:00:00Z", "status": "active"},
-    "limit": 1000,
-}
+policy = HttpAccessPolicy(allowed_hosts=("api.partner.example",))
+connector = HttpSourceConnector(policy=policy)
 
-# 2. Configuration de la source avec méthode POST et Payload
-source_def = Source.http(
-    url="https://api.partner.example.com/v1/customers/query",
-    metadata={
-        "http_method": "POST",
-        "http_payload": json.dumps(search_payload),
-        "http_headers": {
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
-    },
-)
-
-# 3. Exécution de l'acquisition
 run_id = IngestionRunId.new()
-request = AcquisitionRequestV2(
-    source=source_def,
+request = AcquisitionRequest(
+    source=Source.http(url="https://api.partner.example/v1/customers.csv?page=2"),
     ingestion_run_id=run_id,
     correlation=CorrelationContext(ingestion_run_id=str(run_id)),
 )
+result = connector.acquire(request)
 
-source_adapter = HttpSourceV2(source_id="api.partner.customers")
-result = source_adapter.acquire(request)
-
-if result.status.value == "succeeded":
-    print(f"Acquisition réussie : {result.bytes_read} octets reçus (SHA-256: {result.fingerprint})")
+if result.status is AcquisitionStatus.SUCCEEDED:
+    print(f"{result.size_bytes} octets reçus, SHA-256 {result.checksum}")
+else:
+    print(result.failure.error_code, result.failure.message_summary)
 ```
 
----
+`acquire` ne lève pas d'exception pour une erreur réseau ou un statut HTTP d'erreur : lisez `result.failure`.
 
-## 4. Authentification & Rafraîchissement OAuth 2.0
-
-Le module `pyingestkit.adapters.http.oauth` propose une gestion complète et thread-safe du cycle de vie des jetons OAuth 2.0, avec détection automatique des expirations et réémission transparente sur erreur 401.
-
-### Flux Machine-to-Machine : `client_credentials`
+Dans un pipeline complet, enregistrez le connecteur dans un `SourceRegistry` et laissez `IngestionRuntime` appeler `acquire` :
 
 ```python
-from pyingestkit.adapters.http import HttpSourceV2
-from pyingestkit.adapters.http.oauth import (
-    ClientCredentialsOAuthProvider,
-    OAuthTokenManager,
-)
+from pyingestkit.application.sources import SourceRegistry
 
-# 1. Configuration du fournisseur OAuth Client Credentials
-token_provider = ClientCredentialsOAuthProvider(
-    token_url="https://auth.partner.example.com/oauth/token",
-    client_id="ingest_service_prod",
-    client_secret="s3cr3t_cl13nt_k3y",
-    scope="datasets:read offline_access",
-)
-
-# 2. Initialisation du gestionnaire de jetons avec marge préemptive
-token_manager = OAuthTokenManager(
-    provider=token_provider,
-    clock_skew_seconds=60, # Renouvelle le jeton 60 secondes avant l'expiration réelle
-)
-
-# 3. Association à l'adaptateur source
-source = HttpSourceV2(
-    source_id="api.partner.secured",
-    token_manager=token_manager,
-)
+sources = SourceRegistry()
+sources.register(connector)
 ```
 
-### Flux Utilisateur Délégué : `refresh_token`
+---
+
+## 2. Limiter les destinations
+
+`allowed_hosts` est obligatoire : aucun autre hôte n'est contacté, même après une redirection. Par défaut, seul HTTPS est accepté, sur le port 443.
 
 ```python
-from pyingestkit.adapters.http import HttpSourceV2
-from pyingestkit.adapters.http.oauth import (
-    OAuthTokenManager,
-    RefreshTokenOAuthProvider,
-)
-
-token_provider = RefreshTokenOAuthProvider(
-    token_url="https://auth.cloud.example.com/oauth/v2/token",
-    client_id="client_app_id",
-    client_secret="client_secret_value",
-    refresh_token="r3fr3sh_t0k3n_v4lu3",
-)
-
-token_manager = OAuthTokenManager(provider=token_provider)
-
-source = HttpSourceV2(
-    source_id="api.cloud.reporting",
-    token_manager=token_manager,
+policy = HttpAccessPolicy(
+    allowed_hosts=("api.partner.example", "erp.interne.example"),
+    allowed_ports=(8443,),
+    allowed_ip_ranges=("10.150.0.0/16",),
+    timeout_seconds=20.0,
+    max_bytes=50 * 1024 * 1024,
 )
 ```
 
-### Mécanisme de Gestion des 401 & Masquage des Secrets
-- **Rejeu Unique Sécurisé** : Lorsqu'un endpoint distant répond par un code HTTP `401 Unauthorized`, l'adaptateur invalide le cache mémoire du jeton, sollicite immédiatement un nouveau token via le provider, et rejoue la requête une unique fois. Si l'échec persiste, l'erreur est levée pour prévenir toute boucle infinie.
-- **Masquage Strict des Secrets (Redaction)** : Les représentations `repr()` de `OAuthToken`, `ClientCredentialsOAuthProvider` et `RefreshTokenOAuthProvider` masquent systématiquement les jetons et secrets (`access_token="[REDACTED]"`, `client_secret="[REDACTED]"`), empêchant toute fuite dans les journaux d'audit ou les tracebacks.
+| Paramètre | Défaut | Effet |
+| :--- | :--- | :--- |
+| `allow_http` | `False` | Autorise `http://` |
+| `allowed_ports` | `()` | Ports acceptés en plus de 443 et 80 |
+| `allowed_ip_ranges` | `()` | Plages privées autorisées |
+| `allow_private_networks` | `False` | Autorise toutes les plages privées |
+| `max_redirects` | `5` | Nombre maximal de redirections |
+
+Avant chaque connexion, toutes les adresses IP de l'hôte sont vérifiées, et la connexion s'ouvre directement sur une adresse vérifiée. Un changement de DNS entre la vérification et la connexion est donc sans effet. Le certificat TLS reste vérifié avec le nom d'hôte d'origine.
+
+Les adresses de bouclage (`127.0.0.1`), de métadonnées cloud (`169.254.169.254`), de multidiffusion et réservées sont toujours refusées, même avec `allow_private_networks=True`. Préférez `allowed_ip_ranges`, qui n'ouvre que la plage utile.
+
+Un échec de résolution DNS donne `acquisition.http.ssrf_blocked`.
+
+**Autorité de certification interne.** Les variables `SSL_CERT_FILE` et `SSL_CERT_DIR` sont prises en compte.
+
+**Proxy sortant.** Le client par défaut se connecte directement et ignore `HTTPS_PROXY`. Pour passer par un proxy, fournissez votre propre client à `HttpSourceConnector(client=...)`. La vérification de l'adresse au moment de la connexion dépend alors de ce client.
 
 ---
 
-## 5. Résilience Réseau, Full Jitter & Incertitude
+## 3. Envoyer un `POST` ou un `PUT`
 
-Les appels HTTP réseau sont intrinsèquement sujets aux fluctuations de latence et aux déconnexions transitoires. PyIngestKit implémente une stratégie de robustesse avancée :
+La méthode et le corps se déclarent dans les métadonnées de la source, un tuple de paires de chaînes :
 
-### Stratégie de Retry Full Jitter
-Pour éviter l'effet "troupeau mugissant" (thundering herd) sur les services distants en cas de panne globale, les retentatives appliquent un délai aléatoire uniforme :
-$$\text{Sleep} = \text{Uniform}(0, \min(\text{max\_backoff}, \text{base} \times 2^{\text{attempt}}))$$
+```python
+import json
 
-### Traitement de l'Incertitude Réseau (`OutcomeUncertainty`)
-- Pour une requête idempotente (`GET`), un timeout réseau donne lieu à une retentative sûre.
-- Pour une requête à effet de bord (`POST`, `PUT`), si la connexion est interrompue après l'envoi des en-têtes sans accusé de réception, le statut de l'opération distante est inconnu.
-- PyIngestKit qualifie cette situation avec `OutcomeUncertainty.REQUIRES_RECONCILIATION`, alertant le pipeline orchestrateur qu'une étape de vérification est indispensable avant toute réémission.
+search = Source.http(
+    url="https://api.partner.example/v1/customers/search",
+    metadata=(
+        ("http_method", "POST"),
+        ("http_payload", json.dumps({"status": "active", "limit": 1000})),
+        ("http_idempotent", "true"),
+    ),
+)
+```
+
+| Clé | Valeur |
+| :--- | :--- |
+| `http_method` | `GET` (défaut), `HEAD`, `POST` ou `PUT` |
+| `http_payload` | Corps de la requête |
+| `http_idempotent` | `true` si la requête peut être envoyée plusieurs fois sans risque, `false` par défaut |
+
+**Un `POST` ou un `PUT` n'est envoyé qu'une fois.** Après un délai expiré ou une erreur 5xx, le serveur a peut-être déjà traité la requête, et la renvoyer pourrait créer un doublon. Déclarez `http_idempotent` à `true` seulement si la répétition est sans effet, par exemple pour une recherche.
+
+Aucun en-tête `Content-Type` n'est ajouté. Si l'API en exige un, renvoyez-le depuis le résolveur d'identifiants de la section suivante.
 
 ---
 
-## 6. Bonnes Pratiques & Précautions Opérationnelles
+## 4. S'authentifier
 
-> [!IMPORTANT]
-> **Ne jamais désactiver globalement la politique anti-SSRF en production** : L'activation de `allow_private_networks=True` ne doit être réservée qu'aux environnements de développement local ou d'intégration continue isolée. Privilégiez systématiquement l'ajout explicite de plages d'IP ciblées via `allowed_ip_ranges`.
+La source ne porte qu'une référence. Le secret est lu au moment de la requête et n'est jamais enregistré.
 
-> [!TIP]
-> **Utilisation conjointe avec des proxys d'entreprise** : Si vos requêtes doivent traverser un proxy HTTP sortant, veillez à ce que l'URL du proxy soit configurée au niveau de l'environnement (`HTTPS_PROXY`) et que la résolution DNS locale autorise l'accès à ce relais.
+```python
+import os
+
+from pyingestkit.adapters.http import HttpCredentialResolverV2
+from pyingestkit.domain.resources import CredentialReference
+
+
+def headers_for(reference: CredentialReference) -> dict[str, str]:
+    return {
+        "Authorization": f"Bearer {os.environ['PARTNER_API_TOKEN']}",
+        "Content-Type": "application/json",
+    }
+
+
+connector = HttpSourceConnector(
+    policy=policy,
+    credential_resolver=HttpCredentialResolverV2(headers_for),
+)
+source = Source.http(
+    url="https://api.partner.example/v1/orders.csv",
+    credential=CredentialReference("partner-api", provider="env"),
+)
+```
+
+### OAuth 2.0
+
+`OAuthTokenManager` demande le jeton, le garde en mémoire et le renouvelle avant son expiration. La source doit déclarer un `credential`, sinon aucun jeton n'est envoyé.
+
+```python
+from pyingestkit.adapters.http import ClientCredentialsOAuthProvider, OAuthTokenManager
+
+manager = OAuthTokenManager(
+    provider=ClientCredentialsOAuthProvider(
+        token_url="https://auth.partner.example/oauth/token",
+        client_id="ingest-service",
+        client_secret=os.environ["PARTNER_CLIENT_SECRET"],
+        scopes=("datasets:read",),
+    ),
+    clock_skew_seconds=60.0,
+)
+connector = HttpSourceConnector(policy=policy, oauth_manager=manager)
+```
+
+Avec un jeton de rafraîchissement :
+
+```python
+from pyingestkit.adapters.http import RefreshTokenOAuthProvider
+
+manager = OAuthTokenManager(
+    provider=RefreshTokenOAuthProvider(
+        token_url="https://auth.partner.example/oauth/token",
+        client_id="ingest-service",
+        refresh_token=os.environ["PARTNER_REFRESH_TOKEN"],
+        client_secret=os.environ["PARTNER_CLIENT_SECRET"],
+    )
+)
+```
+
+Sur une réponse 401, le jeton est renouvelé et la requête renvoyée une seule fois, y compris pour un `POST` : le serveur l'avait refusée.
+
+---
+
+## 5. Redirections
+
+Chaque redirection est vérifiée avec la même politique avant d'être suivie.
+
+- **Changement d'origine** (schéma, hôte ou port) : les en-têtes d'authentification ne sont pas transmis, et ne sont pas rétablis ensuite.
+- **303, ou 301 et 302 après un `POST`** : la suite est un `GET` sans corps.
+- **307 et 308 avec un corps, vers une autre origine** : l'acquisition échoue avec `acquisition.http.redirect_forbidden`.
+
+---
+
+## 6. Réessais et échecs incertains
+
+`GET` et `HEAD`, ainsi que les écritures déclarées idempotentes, sont envoyés au plus `max_attempts` fois (3 par défaut) après un délai expiré, une erreur de transport ou un statut 408, 425, 429, 500, 502, 503 ou 504. L'attente est aléatoire, entre zéro et un plafond qui double à chaque essai. Un en-tête `Retry-After` en secondes est respecté, jusqu'à `max_retry_after_seconds`.
+
+Pour un `POST` ou un `PUT` interrompu, l'échec indique que le résultat est inconnu :
+
+| Situation | `uncertainty` | `retryability` |
+| :--- | :--- | :--- |
+| `GET` | `KNOWN` | `RETRYABLE` |
+| `POST` ou `PUT` | `REQUIRES_RECONCILIATION` | `RETRYABLE_AFTER_RECONCILIATION` |
+| `POST` ou `PUT` déclaré idempotent | `REQUIRES_RECONCILIATION` | `RETRYABLE` |
+
+Dans le deuxième cas, vérifiez l'état côté serveur avant de relancer l'ingestion.
+
+---
+
+## 7. Paramètres d'URL enregistrés
+
+L'URL enregistrée dans la provenance ne garde que les paramètres connus : `page`, `page_size`, `per_page`, `limit`, `offset`, `sort`, `order` et `format`. Les autres sont envoyés au serveur mais retirés des preuves, car un paramètre inconnu peut contenir un secret. Leur nombre figure dans `redacted_query_fields`.
+
+Pour garder un paramètre utile à la traçabilité, déclarez la liste complète :
+
+```python
+policy = HttpAccessPolicy(
+    allowed_hosts=("api.partner.example",),
+    persisted_query_parameters=("page", "region", "dataset"),
+)
+```
+
+Deux URL qui ne diffèrent que par un paramètre retiré ont le même `resource_id`. Déclarez les paramètres qui distinguent vos ressources.
+
+Un nom qui évoque un secret, comme `token` ou `client_secret`, est refusé dans cette liste.
+
+Le client par défaut n'écrit pas les URL dans les journaux. Si vous fournissez votre propre `httpx.Client`, HTTPX journalise chaque URL complète au niveau `INFO`.
