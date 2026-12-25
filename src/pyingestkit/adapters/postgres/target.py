@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
@@ -19,7 +23,9 @@ from pyingestkit.adapters.postgres._schema import PostgresSchemaMapperV2
 from pyingestkit.adapters.postgres._sql import (
     build_check_idempotence_sql,
     build_ensure_metadata_table_sql,
+    build_latest_target_load_sql,
     build_merge_reconciliation_sql,
+    build_metadata_ready_sql,
     build_record_target_load_sql,
     build_upsert_reconciliation_sql,
     create_temp_staging_table_sql,
@@ -50,6 +56,10 @@ class _PostgresConfigurationError(Exception):
 
 class _PostgresProviderError(Exception):
     pass
+
+
+class _PostgresAdmissionError(Exception):
+    """The idempotence evidence could not be read, so writing would be unsafe."""
 
 
 class PostgresTargetV2:
@@ -131,55 +141,6 @@ class PostgresTargetV2:
         schema = self._default_schema if request.schema is None else request.schema
         destination = _destination(schema, request.table)
 
-        # 1. Idempotency short-circuit
-        if request.idempotent:
-            try:
-                engine = self._engine_for_load()
-                if self._is_idempotent_duplicate(engine, schema, request, destination):
-                    completed_at = datetime.now(UTC)
-                    diagnostic = Diagnostic(
-                        code="target.postgres.skipped_idempotent",
-                        severity=DiagnosticSeverity.INFO,
-                        summary="Target load skipped because exact dataset version was already materialized.",
-                        stage="materialize",
-                        target_context=self._target_id,
-                        details=(
-                            ("destination", destination),
-                            ("mode", request.mode.value),
-                            ("rows_loaded", str(len(request.representation))),
-                            ("dataset_version_id", request.dataset_version.version_id),
-                            ("reason", "idempotent_duplicate"),
-                        ),
-                        ingestion_run_id=request.ingestion_run_id,
-                        correlation_id=request.correlation.correlation_id,
-                    )
-                    return TargetLoadResultV2(
-                        load_id=str(uuid4()),
-                        target_id=self._target_id,
-                        ingestion_run_id=request.ingestion_run_id,
-                        correlation=request.correlation,
-                        dataset_version=request.dataset_version,
-                        mode=request.mode,
-                        status=TargetLoadStatusV2.SUCCEEDED,
-                        destination=destination,
-                        rows_input=len(request.representation),
-                        rows_loaded=len(request.representation),
-                        started_at=started_at,
-                        completed_at=completed_at,
-                        diagnostics=(diagnostic,),
-                    )
-            except _PostgresConfigurationError as exc:
-                return self._failed(
-                    request,
-                    status=TargetLoadStatusV2.FAILED,
-                    code="target.postgres.configuration",
-                    category=FailureCategory.CONFIGURATION,
-                    retryability=Retryability.NON_RETRYABLE,
-                    summary=str(exc),
-                    started_at=started_at,
-                )
-
-        # 2. Main transactional load execution
         load_id = str(uuid4())
         try:
             if schema is not None:
@@ -197,8 +158,20 @@ class PostgresTargetV2:
                 request.resolved_columns,
             )
             engine = self._engine_for_load()
-            with engine.begin() as connection:
-                self._ensure_metadata_table(connection, schema)
+            if engine.dialect.name != "postgresql":
+                raise _PostgresConfigurationError("PostgresTargetV2 requires a PostgreSQL dialect.")
+            # The audit DDL commits on its own: kept inside the load transaction, its locks
+            # deadlock concurrent loads, even towards different tables.
+            self._ensure_metadata_table(engine, schema)
+            with self._load_transaction(engine) as connection:
+                # Admission, write and audit record share one transaction, serialized per
+                # destination, so that concurrent identical requests are written once.
+                self._lock_destination(connection, destination)
+                if request.idempotent and self._is_already_materialized(
+                    connection, schema, request, destination
+                ):
+                    return self._skipped(request, load_id, destination, started_at)
+
                 table = Table(
                     request.table,
                     MetaData(),
@@ -242,6 +215,16 @@ class PostgresTargetV2:
                 code="target.postgres.schema_mismatch",
                 category=FailureCategory.CONFIGURATION,
                 retryability=Retryability.NON_RETRYABLE,
+                summary=str(exc),
+                started_at=started_at,
+            )
+        except _PostgresAdmissionError as exc:
+            return self._failed(
+                request,
+                status=TargetLoadStatusV2.ROLLED_BACK,
+                code="target.postgres.admission_unavailable",
+                category=FailureCategory.EXTERNAL_PROVIDER,
+                retryability=Retryability.UNKNOWN,
                 summary=str(exc),
                 started_at=started_at,
             )
@@ -449,45 +432,142 @@ class PostgresTargetV2:
 
         return len(request.representation.records)
 
-    def _ensure_metadata_table(self, connection: Connection, schema: str | None) -> None:
+    @staticmethod
+    @contextmanager
+    def _load_transaction(engine: Engine) -> Iterator[Connection]:
+        """Open a READ COMMITTED transaction, whatever the server default.
+
+        Under REPEATABLE READ the snapshot would be taken before the destination lock is
+        granted, and the load that held the lock would stay invisible to the admission check.
+        """
+        with engine.connect() as raw_connection:
+            connection = raw_connection.execution_options(isolation_level="READ COMMITTED")
+            with connection.begin():
+                yield connection
+
+    @staticmethod
+    def _lock_destination(connection: Connection, destination: str) -> None:
+        connection.exec_driver_sql(
+            "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+            (f"pyingestkit.target:{destination}",),
+        )
+
+    def _ensure_metadata_table(self, engine: Engine, schema: str | None) -> None:
+        """Create or upgrade the audit table once, in a short transaction of its own."""
         try:
             from psycopg import Error as PsycopgError
-        except ModuleNotFoundError:
-            return
-        driver_connection: Any = connection.connection.driver_connection
+        except ModuleNotFoundError as exc:
+            raise _PostgresConfigurationError(
+                "PostgresTargetV2 requires the 'postgres' extra."
+            ) from exc
         try:
-            with driver_connection.cursor() as cursor:
-                cursor.execute(build_ensure_metadata_table_sql(schema))
+            with self._load_transaction(engine) as connection:
+                if self._metadata_ready(connection, schema):
+                    return
+                connection.exec_driver_sql(
+                    "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                    (f"pyingestkit.target_loads.ddl:{schema or ''}",),
+                )
+                if self._metadata_ready(connection, schema):
+                    return
+                driver_connection: Any = connection.connection.driver_connection
+                with driver_connection.cursor() as cursor:
+                    cursor.execute(build_ensure_metadata_table_sql(schema))
         except PsycopgError as exc:
             raise _PostgresProviderError("Failed to initialize target metadata table.") from exc
 
-    def _is_idempotent_duplicate(
+    @staticmethod
+    def _metadata_ready(connection: Connection, schema: str | None) -> bool:
+        driver_connection: Any = connection.connection.driver_connection
+        with driver_connection.cursor() as cursor:
+            cursor.execute(build_metadata_ready_sql(schema))
+            row = cursor.fetchone()
+        return row is not None and bool(row[0])
+
+    def _is_already_materialized(
         self,
-        engine: Engine,
+        connection: Connection,
         schema: str | None,
         request: TargetLoadRequestV2,
         destination: str,
     ) -> bool:
+        """Tell whether the destination already holds the effect of this exact request.
+
+        APPEND accumulates, so any earlier success counts. Every other mode overwrites, so
+        only the latest successful load describes the current state of the destination.
+        """
+        from psycopg import Error as PsycopgError
+
+        identity = (
+            self._target_id,
+            request.dataset_id,
+            request.dataset_version.version_id,
+            request.mode.value,
+        )
+        driver_connection: Any = connection.connection.driver_connection
         try:
-            from psycopg import Error as PsycopgError
-        except ModuleNotFoundError:
-            return False
-        try:
-            with engine.connect() as conn:
-                driver_conn: Any = conn.connection.driver_connection
-                with driver_conn.cursor() as cursor:
+            with driver_connection.cursor() as cursor:
+                if request.mode is TargetLoadModeV2.APPEND:
                     cursor.execute(
                         build_check_idempotence_sql(schema),
                         (
                             self._target_id,
                             destination,
+                            request.dataset_id,
                             request.dataset_version.version_id,
                             request.mode.value,
                         ),
                     )
                     return cursor.fetchone() is not None
-        except (PsycopgError, SQLAlchemyError, OSError):
+                cursor.execute(build_latest_target_load_sql(schema), (destination,))
+                latest = cursor.fetchone()
+        except PsycopgError as exc:
+            raise _PostgresAdmissionError(
+                "Idempotence evidence could not be read; nothing was written."
+            ) from exc
+        if latest is None or tuple(latest[:4]) != identity:
             return False
+        reconciliation = _reconciliation_fingerprint(request)
+        return reconciliation is None or latest[4] == reconciliation
+
+    def _skipped(
+        self,
+        request: TargetLoadRequestV2,
+        load_id: str,
+        destination: str,
+        started_at: datetime,
+    ) -> TargetLoadResultV2:
+        diagnostic = Diagnostic(
+            code="target.postgres.skipped_idempotent",
+            severity=DiagnosticSeverity.INFO,
+            summary="Target load skipped because exact dataset version was already materialized.",
+            stage="materialize",
+            target_context=self._target_id,
+            details=(
+                ("destination", destination),
+                ("mode", request.mode.value),
+                ("rows_loaded", str(len(request.representation))),
+                ("dataset_version_id", request.dataset_version.version_id),
+                ("reason", "idempotent_duplicate"),
+            ),
+            ingestion_run_id=request.ingestion_run_id,
+            correlation_id=request.correlation.correlation_id,
+        )
+        return TargetLoadResultV2(
+            load_id=load_id,
+            target_id=self._target_id,
+            ingestion_run_id=request.ingestion_run_id,
+            correlation=request.correlation,
+            dataset_version=request.dataset_version,
+            mode=request.mode,
+            status=TargetLoadStatusV2.SUCCEEDED,
+            destination=destination,
+            rows_input=len(request.representation),
+            rows_loaded=len(request.representation),
+            started_at=started_at,
+            completed_at=datetime.now(UTC),
+            diagnostics=(diagnostic,),
+        )
 
     def _record_target_load(
         self,
@@ -523,6 +603,8 @@ class PostgresTargetV2:
                         status,
                         started_at,
                         completed_at,
+                        destination,
+                        _reconciliation_fingerprint(request),
                     ),
                 )
         except PsycopgError as exc:
@@ -621,6 +703,20 @@ def _validate_identifier(value: str, *, label: str) -> str:
             f"PostgreSQL {label} identifier exceeds {_MAX_IDENTIFIER_BYTES} bytes."
         )
     return value
+
+
+def _reconciliation_fingerprint(request: TargetLoadRequestV2) -> str | None:
+    """Identify the key and update columns, which change what UPSERT and MERGE write."""
+    if request.mode not in (TargetLoadModeV2.UPSERT, TargetLoadModeV2.MERGE):
+        return None
+    payload = json.dumps(
+        {
+            "key_columns": sorted(request.key_columns),
+            "update_columns": sorted(request.effective_update_columns),
+        },
+        sort_keys=True,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def _destination(schema: str | None, table: str) -> str:

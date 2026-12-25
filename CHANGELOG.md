@@ -2,6 +2,22 @@
 
 All notable changes to PyIngestKit are documented here.
 
+## [Unreleased]
+
+### Fixed
+
+- **PostgreSQL target concurrency and idempotence**:
+  - Parallel loads no longer deadlock, even towards different tables: the `_pyingest_target_loads` DDL runs once, in a short transaction of its own, instead of inside every load.
+  - Concurrent identical `idempotent=True` requests are written once: the check, the write and the audit record share one transaction, serialized per destination.
+  - `idempotent=True` re-applies an earlier version after another one was loaded (A, B, then A) in `REPLACE`, `TRUNCATE_LOAD`, `UPSERT` and `MERGE`. Only a request matching the latest successful load is skipped.
+  - Two datasets with identical content are no longer mistaken for one another, and `UPSERT`/`MERGE` requests with different `key_columns` or `update_columns` are no longer treated as duplicates.
+  - An unreadable audit table now stops the load with `target.postgres.admission_unavailable` instead of being read as "never loaded".
+
+### Changed
+
+- Loads towards the same PostgreSQL table now run one after the other, whatever their mode.
+- `_pyingest_target_loads` gains a nullable `reconciliation_fingerprint` column, added automatically on the first load. On an existing table, that first load must use the role that owns it.
+
 ## [2.2.0] - 2026-10-25
 
 ### Stable — Enterprise Acquisition, High-Performance Staging & Operational Hardening

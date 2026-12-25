@@ -119,6 +119,7 @@ def test_build_check_idempotence_and_record_sql() -> None:
     check_query = build_check_idempotence_sql("public")
     check_rendered = check_query.as_string(None)
     assert 'SELECT 1 FROM "public"."_pyingest_target_loads"' in check_rendered
+    assert "dataset_id = %s" in check_rendered
     assert "dataset_version_id = %s" in check_rendered
 
     record_query = build_record_target_load_sql("public")

@@ -161,15 +161,32 @@ def build_merge_reconciliation_sql(
     )
 
 
+def _dedup_index_name(schema: str | None) -> str:
+    return f"ix_pyingest_target_loads_{schema or 'public'}_dedup"[:63]
+
+
+def build_metadata_ready_sql(schema: str | None = "public") -> Any:
+    """Check, without taking any DDL lock, that the audit table is complete."""
+    if sql is None:
+        raise RuntimeError("psycopg is required to build PostgreSQL SQL statements.")
+
+    table = _qualified_table(schema, "_pyingest_target_loads").as_string(None)
+    index = _qualified_table(schema, _dedup_index_name(schema)).as_string(None)
+    return sql.SQL(
+        "SELECT to_regclass({index}) IS NOT NULL AND EXISTS ("
+        "SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass({table}) "
+        "AND attname = 'reconciliation_fingerprint' AND NOT attisdropped)"
+    ).format(index=sql.Literal(index), table=sql.Literal(table))
+
+
 def build_ensure_metadata_table_sql(schema: str | None = "public") -> Any:
     """Build idempotent DDL for technical audit table _pyingest_target_loads."""
     if sql is None:
         raise RuntimeError("psycopg is required to build PostgreSQL SQL statements.")
 
     target = _qualified_table(schema, "_pyingest_target_loads")
-    index_name = sql.Identifier(f"ix_pyingest_target_loads_{schema or 'public'}_dedup"[:63])
     return sql.SQL(
-        "CREATE TABLE IF NOT EXISTS {} ("
+        "CREATE TABLE IF NOT EXISTS {target} ("
         "load_id VARCHAR(36) PRIMARY KEY, "
         "target_id VARCHAR(128) NOT NULL, "
         "destination VARCHAR(256) NOT NULL, "
@@ -182,33 +199,54 @@ def build_ensure_metadata_table_sql(schema: str | None = "public") -> Any:
         "started_at TIMESTAMPTZ NOT NULL, "
         "completed_at TIMESTAMPTZ NOT NULL"
         "); "
-        "CREATE INDEX IF NOT EXISTS {} ON {} "
+        "ALTER TABLE {target} ADD COLUMN IF NOT EXISTS reconciliation_fingerprint VARCHAR(64); "
+        "CREATE INDEX IF NOT EXISTS {index} ON {target} "
         "(target_id, destination, dataset_version_id, mode);"
-    ).format(target, index_name, target)
+    ).format(target=target, index=sql.Identifier(_dedup_index_name(schema)))
 
 
 def build_check_idempotence_sql(schema: str | None = "public") -> Any:
-    """Check if exact dataset version was already materialized successfully."""
+    """Check if this dataset version was already appended successfully."""
     if sql is None:
         raise RuntimeError("psycopg is required to build PostgreSQL SQL statements.")
 
     target = _qualified_table(schema, "_pyingest_target_loads")
     return sql.SQL(
-        "SELECT 1 FROM {} WHERE target_id = %s AND destination = %s "
+        "SELECT 1 FROM {} WHERE target_id = %s AND destination = %s AND dataset_id = %s "
         "AND dataset_version_id = %s AND mode = %s AND status = 'succeeded' "
         "LIMIT 1"
     ).format(target)
 
 
-def build_record_target_load_sql(schema: str | None = "public") -> Any:
-    """Insert audit record into _pyingest_target_loads."""
+def build_latest_target_load_sql(schema: str | None = "public") -> Any:
+    """Read the latest successful load, which describes the destination's current state."""
     if sql is None:
         raise RuntimeError("psycopg is required to build PostgreSQL SQL statements.")
 
     target = _qualified_table(schema, "_pyingest_target_loads")
     return sql.SQL(
-        "INSERT INTO {} ("
-        "load_id, target_id, destination, dataset_id, dataset_version_id, "
-        "ingestion_run_id, mode, rows_loaded, status, started_at, completed_at"
-        ") VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+        "SELECT target_id, dataset_id, dataset_version_id, mode, reconciliation_fingerprint "
+        "FROM {} WHERE destination = %s AND status = 'succeeded' "
+        "ORDER BY completed_at DESC LIMIT 1"
     ).format(target)
+
+
+def build_record_target_load_sql(schema: str | None = "public") -> Any:
+    """Insert audit record into _pyingest_target_loads.
+
+    completed_at stays strictly increasing per destination, so the latest load remains
+    identifiable when the clocks of two loading hosts disagree.
+    """
+    if sql is None:
+        raise RuntimeError("psycopg is required to build PostgreSQL SQL statements.")
+
+    target = _qualified_table(schema, "_pyingest_target_loads")
+    return sql.SQL(
+        "INSERT INTO {target} ("
+        "load_id, target_id, destination, dataset_id, dataset_version_id, "
+        "ingestion_run_id, mode, rows_loaded, status, started_at, completed_at, "
+        "reconciliation_fingerprint"
+        ") VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
+        "GREATEST(%s::timestamptz, (SELECT max(completed_at) + interval '1 microsecond' "
+        "FROM {target} WHERE destination = %s)), %s)"
+    ).format(target=target)

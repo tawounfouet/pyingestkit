@@ -375,10 +375,23 @@ jobs:
       - run: python -m pip install -e ".[dev,postgres]"
       - name: V2 PostgreSQL provider qualification
         run: >-
-          python -m pytest -q
+          python -m pytest -q --junitxml=postgres-e2e.xml
           tests/integration/v2/test_postgres_target_v2.py
+          tests/integration/v2/test_postgres_target_concurrency.py
+          tests/integration/v2/test_postgres_upsert_merge_e2e.py
           tests/integration/v2/test_postgres_publication_ledger.py
           tests/integration/v2/test_postgres_governed_rollback.py
+      - name: Refuse skipped PostgreSQL tests
+        run: |
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          suites = list(ET.parse("postgres-e2e.xml").getroot().iter("testsuite"))
+          tests = sum(int(suite.get("tests", 0)) for suite in suites)
+          skipped = sum(int(suite.get("skipped", 0)) for suite in suites)
+          if not tests or skipped:
+              raise SystemExit(f"PostgreSQL qualification incomplete: {tests} tests, {skipped} skipped")
+          PY
 
   s3-e2e:
     runs-on: ubuntu-latest
