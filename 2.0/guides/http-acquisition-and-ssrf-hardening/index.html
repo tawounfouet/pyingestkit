@@ -84,7 +84,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#guide-pratique-acquisition-http-avancee-durcissement-anti-ssrf-oauth-20" class="md-skip">
+        <a href="#guide-pratique-acquisition-http-protection-anti-ssrf-et-oauth-20" class="md-skip">
           Skip to content
         </a>
       
@@ -949,10 +949,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#1-vue-densemble-architecture-de-securite-anti-ssrf" class="md-nav__link">
+  <a href="#1-lire-une-ressource" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1. Vue d'Ensemble &amp; Architecture de Sécurité Anti-SSRF
+        1. Lire une ressource
       
     </span>
   </a>
@@ -960,33 +960,44 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-configuration-de-la-politique-dacces-anti-ssrf" class="md-nav__link">
+  <a href="#2-limiter-les-destinations" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Configuration de la Politique d'Accès Anti-SSRF
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="2. Configuration de la Politique d&#39;Accès Anti-SSRF">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#politique-stricte-par-defaut" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Politique Stricte par Défaut
+        2. Limiter les destinations
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#autorisation-controlee-de-reseaux-internes" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#3-envoyer-un-post-ou-un-put" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Autorisation Contrôlée de Réseaux Internes
+        3. Envoyer un POST ou un PUT
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-sauthentifier" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. S'authentifier
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. S&#39;authentifier">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#oauth-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OAuth 2.0
       
     </span>
   </a>
@@ -999,10 +1010,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-requetes-dacquisition-avec-methodes-et-payloads-post-put" class="md-nav__link">
+  <a href="#5-redirections" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Requêtes d'Acquisition avec Méthodes et Payloads (POST, PUT)
+        5. Redirections
       
     </span>
   </a>
@@ -1010,99 +1021,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#4-authentification-rafraichissement-oauth-20" class="md-nav__link">
+  <a href="#6-reessais-et-echecs-incertains" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4. Authentification &amp; Rafraîchissement OAuth 2.0
+        6. Réessais et échecs incertains
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="4. Authentification &amp; Rafraîchissement OAuth 2.0">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#flux-machine-to-machine-client_credentials" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Flux Machine-to-Machine : client_credentials
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#flux-utilisateur-delegue-refresh_token" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Flux Utilisateur Délégué : refresh_token
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#mecanisme-de-gestion-des-401-masquage-des-secrets" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Mécanisme de Gestion des 401 &amp; Masquage des Secrets
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#5-resilience-reseau-full-jitter-incertitude" class="md-nav__link">
+  <a href="#7-parametres-durl-enregistres" class="md-nav__link">
     <span class="md-ellipsis">
       
-        5. Résilience Réseau, Full Jitter &amp; Incertitude
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="5. Résilience Réseau, Full Jitter &amp; Incertitude">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#strategie-de-retry-full-jitter" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Stratégie de Retry Full Jitter
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#traitement-de-lincertitude-reseau-outcomeuncertainty" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Traitement de l'Incertitude Réseau (OutcomeUncertainty)
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#6-bonnes-pratiques-precautions-operationnelles" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        6. Bonnes Pratiques &amp; Précautions Opérationnelles
+        7. Paramètres d'URL enregistrés
       
     </span>
   </a>
@@ -3045,10 +2978,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#1-vue-densemble-architecture-de-securite-anti-ssrf" class="md-nav__link">
+  <a href="#1-lire-une-ressource" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1. Vue d'Ensemble &amp; Architecture de Sécurité Anti-SSRF
+        1. Lire une ressource
       
     </span>
   </a>
@@ -3056,33 +2989,44 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#2-configuration-de-la-politique-dacces-anti-ssrf" class="md-nav__link">
+  <a href="#2-limiter-les-destinations" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Configuration de la Politique d'Accès Anti-SSRF
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="2. Configuration de la Politique d&#39;Accès Anti-SSRF">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#politique-stricte-par-defaut" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Politique Stricte par Défaut
+        2. Limiter les destinations
       
     </span>
   </a>
   
 </li>
-        
-          <li class="md-nav__item">
-  <a href="#autorisation-controlee-de-reseaux-internes" class="md-nav__link">
+      
+        <li class="md-nav__item">
+  <a href="#3-envoyer-un-post-ou-un-put" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Autorisation Contrôlée de Réseaux Internes
+        3. Envoyer un POST ou un PUT
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-sauthentifier" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. S'authentifier
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="4. S&#39;authentifier">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#oauth-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OAuth 2.0
       
     </span>
   </a>
@@ -3095,10 +3039,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-requetes-dacquisition-avec-methodes-et-payloads-post-put" class="md-nav__link">
+  <a href="#5-redirections" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Requêtes d'Acquisition avec Méthodes et Payloads (POST, PUT)
+        5. Redirections
       
     </span>
   </a>
@@ -3106,99 +3050,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#4-authentification-rafraichissement-oauth-20" class="md-nav__link">
+  <a href="#6-reessais-et-echecs-incertains" class="md-nav__link">
     <span class="md-ellipsis">
       
-        4. Authentification &amp; Rafraîchissement OAuth 2.0
+        6. Réessais et échecs incertains
       
     </span>
   </a>
-  
-    <nav class="md-nav" aria-label="4. Authentification &amp; Rafraîchissement OAuth 2.0">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#flux-machine-to-machine-client_credentials" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Flux Machine-to-Machine : client_credentials
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#flux-utilisateur-delegue-refresh_token" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Flux Utilisateur Délégué : refresh_token
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#mecanisme-de-gestion-des-401-masquage-des-secrets" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Mécanisme de Gestion des 401 &amp; Masquage des Secrets
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#5-resilience-reseau-full-jitter-incertitude" class="md-nav__link">
+  <a href="#7-parametres-durl-enregistres" class="md-nav__link">
     <span class="md-ellipsis">
       
-        5. Résilience Réseau, Full Jitter &amp; Incertitude
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="5. Résilience Réseau, Full Jitter &amp; Incertitude">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#strategie-de-retry-full-jitter" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Stratégie de Retry Full Jitter
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#traitement-de-lincertitude-reseau-outcomeuncertainty" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Traitement de l'Incertitude Réseau (OutcomeUncertainty)
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#6-bonnes-pratiques-precautions-operationnelles" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        6. Bonnes Pratiques &amp; Précautions Opérationnelles
+        7. Paramètres d'URL enregistrés
       
     </span>
   </a>
@@ -3230,211 +3096,235 @@
   
 
 
-<h1 id="guide-pratique-acquisition-http-avancee-durcissement-anti-ssrf-oauth-20">Guide Pratique : Acquisition HTTP Avancée, Durcissement Anti-SSRF &amp; OAuth 2.0</h1>
-<p>Ce guide détaille l'utilisation avancée de l'adaptateur source <code>HttpSourceV2</code> pour sécuriser vos flux d'ingestion d'API contre les attaques SSRF (Server-Side Request Forgery) et DNS Rebinding, exécuter des requêtes avec méthodes et charges utiles (<code>POST</code>/<code>PUT</code>), et gérer de façon transparente le cycle de vie des jetons d'authentification OAuth 2.0.</p>
+<h1 id="guide-pratique-acquisition-http-protection-anti-ssrf-et-oauth-20">Guide pratique : acquisition HTTP, protection anti-SSRF et OAuth 2.0</h1>
+<p>Ce guide montre comment lire une ressource HTTP(S) avec <code>HttpSourceConnector</code>, limiter les destinations avec <code>HttpAccessPolicy</code>, envoyer une requête <code>POST</code> ou <code>PUT</code>, et s'authentifier avec OAuth 2.0.</p>
+<p>Installez l'extra HTTP : <code>pip install "pyingestkit[http]"</code>.</p>
+<p>Les blocs Python de cette page sont exécutés par la suite de tests, avec un faux serveur à la place du réseau.</p>
 <hr />
-<h2 id="1-vue-densemble-architecture-de-securite-anti-ssrf">1. Vue d'Ensemble &amp; Architecture de Sécurité Anti-SSRF</h2>
-<p>Dans un environnement Data Lakehouse, un connecteur d'ingestion HTTP est amené à consommer des API partenaires ou des webhooks dont les URL peuvent être paramétrées de manière dynamique. Sans protection active, le système est exposé aux vecteurs d'attaque SSRF :
-1. <strong>Pénétration d'infrastructures internes</strong> : Réseau privé RFC 1918 (ex: <code>10.0.0.0/8</code>, <code>192.168.0.0/16</code>).
-2. <strong>Exfiltration d'identifiants de calcul cloud</strong> : Endpoint de métadonnées d'instance (AWS/GCP/Azure link-local <code>169.254.169.254</code>).
-3. <strong>Contournement par DNS Rebinding (TOCTOU)</strong> : Résolution initiale vers une IP publique valide, puis bascule vers <code>127.0.0.1</code> au moment de la connexion TCP.</p>
-<p>Pour contrer ces risques au niveau transport, PyIngestKit applique un <strong>ancrage d'adresse IP (IP-pinning)</strong> combiné à un adaptateur réseau personnalisé au niveau de la couche socket :</p>
-<pre class="mermaid"><code>flowchart TD
-    A["HttpSourceV2.acquire(request)"] --&gt; B["Extraction URL &amp; Méthode&lt;br/&gt;(GET, POST, PUT + Payload)"]
-    B --&gt; C["AntiSsrfValidator.resolve_and_validate()&lt;br/&gt;Vérification Schéma (http/https)"]
-    C --&gt; D["Résolution DNS &amp; Validation IP&lt;br/&gt;Interdiction Loopback, RFC 1918, Cloud Metadata"]
-    D -. IP Privée / Dangereuse .-&gt; E["Levée SsrfSecurityError&lt;br/&gt;Interruption Immédiate"]
-    D --&gt; F["SsrfSafeNetworkBackend.connect_tcp()&lt;br/&gt;Connexion directe à l'IP validée (IP-pinning)"]
-    F --&gt; G["Handshake TLS stream.start_tls()&lt;br/&gt;SNI &amp; Validation Certificat sur Hostname d'Origine"]
-    G --&gt; H["Emission Requête HTTP &amp; Détection 401"]
-    H -. Réponse 401 .-&gt; I["OAuthTokenManager.refresh()&lt;br/&gt;Rejeu Unique Sécurisé"]
-    H --&gt; J["Flux de Réponse &amp; Empreinte SHA-256"]</code></pre>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>┌────────────────────────────────────────────────────────┐
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>│ HttpSourceV2.acquire(request)                          │
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>└───────────────────────────┬────────────────────────────┘
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>                            │
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>                            ▼
-<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>┌────────────────────────────────────────────────────────┐
-<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>│ Résolution &amp; Validation : AntiSsrfValidator            │
-<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>│ - Vérification stricte du schéma (http / https)        │
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>│ - Résolution DNS vers adresse IP canonique             │
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>│ - Blocage : Loopback, Metadata (169.254), RFC 1918     │
-<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>└─────────────┬────────────────────────────┬─────────────┘
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>              │ (IP Rejetée)               │ (IP Publique Validée)
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>              ▼                            ▼
-<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>┌──────────────────────────┐ ┌──────────────────────────────────────────────┐
-<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>│ Levée SsrfSecurityError  │ │ SsrfSafeNetworkBackend.connect_tcp           │
-<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>│ Interruption immédiate,  │ │ Connexion socket directe sur IP validée      │
-<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>│ Pas de trafic réseau     │ │ (Immunité totale contre le DNS Rebinding)    │
-<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>└──────────────────────────┘ └──────────────────────┬───────────────────────┘
-<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>                                                    │
-<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>                                                    ▼
-<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>                             ┌──────────────────────────────────────────────┐
-<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>                             │ Handshake TLS stream.start_tls               │
-<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>                             │ Validation certificat et SNI sur le hostname │
-<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>                             └──────────────────────┬───────────────────────┘
-<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>                                                    │
-<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>                                                    ▼
-<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>                             ┌──────────────────────────────────────────────┐
-<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>                             │ Exécution Requête &amp; Contrôle Statut HTTP     │
-<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>                             └──────────────┬───────────────────────────────┘
-<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>                                            │ (401 Unauthorized détecté)
-<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>                                            ▼
-<a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a>                             ┌──────────────────────────────────────────────┐
-<a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a>                             │ OAuthTokenManager : Invalidation &amp; Refresh   │
-<a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a>                             │ Rejeu unique avec nouveau jeton d'accès      │
-<a id="__codelineno-0-35" name="__codelineno-0-35" href="#__codelineno-0-35"></a>                             └──────────────────────────────────────────────┘
+<h2 id="1-lire-une-ressource">1. Lire une ressource</h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.adapters.http</span><span class="w"> </span><span class="kn">import</span> <span class="n">HttpAccessPolicy</span><span class="p">,</span> <span class="n">HttpSourceConnector</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.domain.acquisition</span><span class="w"> </span><span class="kn">import</span> <span class="n">AcquisitionRequest</span><span class="p">,</span> <span class="n">AcquisitionStatus</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.domain.runtime</span><span class="w"> </span><span class="kn">import</span> <span class="n">CorrelationContext</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.domain.shared</span><span class="w"> </span><span class="kn">import</span> <span class="n">IngestionRunId</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.domain.sources</span><span class="w"> </span><span class="kn">import</span> <span class="n">Source</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="n">policy</span> <span class="o">=</span> <span class="n">HttpAccessPolicy</span><span class="p">(</span><span class="n">allowed_hosts</span><span class="o">=</span><span class="p">(</span><span class="s2">"api.partner.example"</span><span class="p">,))</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="n">connector</span> <span class="o">=</span> <span class="n">HttpSourceConnector</span><span class="p">(</span><span class="n">policy</span><span class="o">=</span><span class="n">policy</span><span class="p">)</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="n">run_id</span> <span class="o">=</span> <span class="n">IngestionRunId</span><span class="o">.</span><span class="n">new</span><span class="p">()</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="n">request</span> <span class="o">=</span> <span class="n">AcquisitionRequest</span><span class="p">(</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="n">source</span><span class="o">=</span><span class="n">Source</span><span class="o">.</span><span class="n">http</span><span class="p">(</span><span class="n">url</span><span class="o">=</span><span class="s2">"https://api.partner.example/v1/customers.csv?page=2"</span><span class="p">),</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    <span class="n">ingestion_run_id</span><span class="o">=</span><span class="n">run_id</span><span class="p">,</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    <span class="n">correlation</span><span class="o">=</span><span class="n">CorrelationContext</span><span class="p">(</span><span class="n">ingestion_run_id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">run_id</span><span class="p">)),</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="p">)</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="n">result</span> <span class="o">=</span> <span class="n">connector</span><span class="o">.</span><span class="n">acquire</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">status</span> <span class="ow">is</span> <span class="n">AcquisitionStatus</span><span class="o">.</span><span class="n">SUCCEEDED</span><span class="p">:</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">size_bytes</span><span class="si">}</span><span class="s2"> octets reçus, SHA-256 </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">checksum</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="k">else</span><span class="p">:</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">failure</span><span class="o">.</span><span class="n">error_code</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">failure</span><span class="o">.</span><span class="n">message_summary</span><span class="p">)</span>
 </code></pre></div>
-<hr />
-<h2 id="2-configuration-de-la-politique-dacces-anti-ssrf">2. Configuration de la Politique d'Accès Anti-SSRF</h2>
-<p>Par défaut, l'adaptateur <code>HttpSourceV2</code> bloque toute communication vers les adresses IP privées, de bouclage, de métadonnées cloud et de multidiffusion.</p>
-<h3 id="politique-stricte-par-defaut">Politique Stricte par Défaut</h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.adapters.http</span><span class="w"> </span><span class="kn">import</span> <span class="n">HttpAccessPolicy</span><span class="p">,</span> <span class="n">HttpSourceV2</span>
+<p><code>acquire</code> ne lève pas d'exception pour une erreur réseau ou un statut HTTP d'erreur : lisez <code>result.failure</code>.</p>
+<p>Dans un pipeline complet, enregistrez le connecteur dans un <code>SourceRegistry</code> et laissez <code>IngestionRuntime</code> appeler <code>acquire</code> :</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.application.sources</span><span class="w"> </span><span class="kn">import</span> <span class="n">SourceRegistry</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="c1"># Politique par défaut : seules les IP publiques sont autorisées</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">policy</span> <span class="o">=</span> <span class="n">HttpAccessPolicy</span><span class="p">()</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">source</span> <span class="o">=</span> <span class="n">HttpSourceV2</span><span class="p">(</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>    <span class="n">source_id</span><span class="o">=</span><span class="s2">"api.partner.inventory"</span><span class="p">,</span>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>    <span class="n">access_policy</span><span class="o">=</span><span class="n">policy</span><span class="p">,</span>
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="p">)</span>
-</code></pre></div>
-<h3 id="autorisation-controlee-de-reseaux-internes">Autorisation Contrôlée de Réseaux Internes</h3>
-<p>Pour des scénarios d'ingestion inter-services dans un VPC ou un environnement de test local, il est possible d'ajuster la politique de manière explicite :</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.adapters.http</span><span class="w"> </span><span class="kn">import</span> <span class="n">HttpAccessPolicy</span><span class="p">,</span> <span class="n">HttpSourceV2</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
-<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="c1"># Autorisation ciblée d'un sous-réseau interne sécurisé</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">policy</span> <span class="o">=</span> <span class="n">HttpAccessPolicy</span><span class="p">(</span>
-<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    <span class="n">allow_private_networks</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>    <span class="n">allowed_ip_ranges</span><span class="o">=</span><span class="p">(</span><span class="s2">"10.150.0.0/16"</span><span class="p">,),</span> <span class="c1"># Seule cette plage privée est débloquée</span>
-<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>    <span class="n">allowed_schemes</span><span class="o">=</span><span class="p">(</span><span class="s2">"https"</span><span class="p">,),</span>          <span class="c1"># Restriction au protocole HTTPS</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="p">)</span>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="n">source</span> <span class="o">=</span> <span class="n">HttpSourceV2</span><span class="p">(</span>
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>    <span class="n">source_id</span><span class="o">=</span><span class="s2">"api.internal.erp"</span><span class="p">,</span>
-<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>    <span class="n">access_policy</span><span class="o">=</span><span class="n">policy</span><span class="p">,</span>
-<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="p">)</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">sources</span> <span class="o">=</span> <span class="n">SourceRegistry</span><span class="p">()</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">sources</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">connector</span><span class="p">)</span>
 </code></pre></div>
 <hr />
-<h2 id="3-requetes-dacquisition-avec-methodes-et-payloads-post-put">3. Requêtes d'Acquisition avec Méthodes et Payloads (<code>POST</code>, <code>PUT</code>)</h2>
-<p>De nombreuses API modernes requièrent une méthode <code>POST</code> avec un corps JSON pour lancer des requêtes de recherche complexes ou paginées.</p>
-<p>Les paramètres de la requête sont transmis de façon standardisée via le champ <code>metadata</code> de l'objet <code>Source</code> :</p>
+<h2 id="2-limiter-les-destinations">2. Limiter les destinations</h2>
+<p><code>allowed_hosts</code> est obligatoire : aucun autre hôte n'est contacté, même après une redirection. Par défaut, seul HTTPS est accepté, sur le port 443.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">policy</span> <span class="o">=</span> <span class="n">HttpAccessPolicy</span><span class="p">(</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="n">allowed_hosts</span><span class="o">=</span><span class="p">(</span><span class="s2">"api.partner.example"</span><span class="p">,</span> <span class="s2">"erp.interne.example"</span><span class="p">),</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>    <span class="n">allowed_ports</span><span class="o">=</span><span class="p">(</span><span class="mi">8443</span><span class="p">,),</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    <span class="n">allowed_ip_ranges</span><span class="o">=</span><span class="p">(</span><span class="s2">"10.150.0.0/16"</span><span class="p">,),</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    <span class="n">timeout_seconds</span><span class="o">=</span><span class="mf">20.0</span><span class="p">,</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>    <span class="n">max_bytes</span><span class="o">=</span><span class="mi">50</span> <span class="o">*</span> <span class="mi">1024</span> <span class="o">*</span> <span class="mi">1024</span><span class="p">,</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="p">)</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Paramètre</th>
+<th style="text-align: left;">Défaut</th>
+<th style="text-align: left;">Effet</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>allow_http</code></td>
+<td style="text-align: left;"><code>False</code></td>
+<td style="text-align: left;">Autorise <code>http://</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>allowed_ports</code></td>
+<td style="text-align: left;"><code>()</code></td>
+<td style="text-align: left;">Ports acceptés en plus de 443 et 80</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>allowed_ip_ranges</code></td>
+<td style="text-align: left;"><code>()</code></td>
+<td style="text-align: left;">Plages privées autorisées</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>allow_private_networks</code></td>
+<td style="text-align: left;"><code>False</code></td>
+<td style="text-align: left;">Autorise toutes les plages privées</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>max_redirects</code></td>
+<td style="text-align: left;"><code>5</code></td>
+<td style="text-align: left;">Nombre maximal de redirections</td>
+</tr>
+</tbody>
+</table>
+<p>Avant chaque connexion, toutes les adresses IP de l'hôte sont vérifiées, et la connexion s'ouvre directement sur une adresse vérifiée. Un changement de DNS entre la vérification et la connexion est donc sans effet. Le certificat TLS reste vérifié avec le nom d'hôte d'origine.</p>
+<p>Les adresses de bouclage (<code>127.0.0.1</code>), de métadonnées cloud (<code>169.254.169.254</code>), de multidiffusion et réservées sont toujours refusées, même avec <code>allow_private_networks=True</code>. Préférez <code>allowed_ip_ranges</code>, qui n'ouvre que la plage utile.</p>
+<p>Un échec de résolution DNS donne <code>acquisition.http.ssrf_blocked</code>.</p>
+<p><strong>Autorité de certification interne.</strong> Les variables <code>SSL_CERT_FILE</code> et <code>SSL_CERT_DIR</code> sont prises en compte.</p>
+<p><strong>Proxy sortant.</strong> Le client par défaut se connecte directement et ignore <code>HTTPS_PROXY</code>. Pour passer par un proxy, fournissez votre propre client à <code>HttpSourceConnector(client=...)</code>. La vérification de l'adresse au moment de la connexion dépend alors de ce client.</p>
+<hr />
+<h2 id="3-envoyer-un-post-ou-un-put">3. Envoyer un <code>POST</code> ou un <code>PUT</code></h2>
+<p>La méthode et le corps se déclarent dans les métadonnées de la source, un tuple de paires de chaînes :</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.adapters.http</span><span class="w"> </span><span class="kn">import</span> <span class="n">HttpSourceV2</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.domain.acquisition</span><span class="w"> </span><span class="kn">import</span> <span class="n">AcquisitionRequestV2</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.domain.runtime</span><span class="w"> </span><span class="kn">import</span> <span class="n">CorrelationContext</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.domain.shared</span><span class="w"> </span><span class="kn">import</span> <span class="n">IngestionRunId</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.domain.sources</span><span class="w"> </span><span class="kn">import</span> <span class="n">Source</span>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="c1"># 1. Définition du corps de requête (Search Filter API)</span>
-<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="n">search_payload</span> <span class="o">=</span> <span class="p">{</span>
-<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>    <span class="s2">"filter"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"updated_since"</span><span class="p">:</span> <span class="s2">"2026-10-01T00:00:00Z"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"active"</span><span class="p">},</span>
-<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>    <span class="s2">"limit"</span><span class="p">:</span> <span class="mi">1000</span><span class="p">,</span>
-<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="p">}</span>
-<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>
-<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="c1"># 2. Configuration de la source avec méthode POST et Payload</span>
-<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="n">source_def</span> <span class="o">=</span> <span class="n">Source</span><span class="o">.</span><span class="n">http</span><span class="p">(</span>
-<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a>    <span class="n">url</span><span class="o">=</span><span class="s2">"https://api.partner.example.com/v1/customers/query"</span><span class="p">,</span>
-<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a>    <span class="n">metadata</span><span class="o">=</span><span class="p">{</span>
-<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>        <span class="s2">"http_method"</span><span class="p">:</span> <span class="s2">"POST"</span><span class="p">,</span>
-<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a>        <span class="s2">"http_payload"</span><span class="p">:</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">search_payload</span><span class="p">),</span>
-<a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a>        <span class="s2">"http_headers"</span><span class="p">:</span> <span class="p">{</span>
-<a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a>            <span class="s2">"Content-Type"</span><span class="p">:</span> <span class="s2">"application/json"</span><span class="p">,</span>
-<a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a>            <span class="s2">"Accept"</span><span class="p">:</span> <span class="s2">"application/json"</span><span class="p">,</span>
-<a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a>        <span class="p">},</span>
-<a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a>    <span class="p">},</span>
-<a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a><span class="p">)</span>
-<a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a>
-<a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a><span class="c1"># 3. Exécution de l'acquisition</span>
-<a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a><span class="n">run_id</span> <span class="o">=</span> <span class="n">IngestionRunId</span><span class="o">.</span><span class="n">new</span><span class="p">()</span>
-<a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a><span class="n">request</span> <span class="o">=</span> <span class="n">AcquisitionRequestV2</span><span class="p">(</span>
-<a id="__codelineno-3-30" name="__codelineno-3-30" href="#__codelineno-3-30"></a>    <span class="n">source</span><span class="o">=</span><span class="n">source_def</span><span class="p">,</span>
-<a id="__codelineno-3-31" name="__codelineno-3-31" href="#__codelineno-3-31"></a>    <span class="n">ingestion_run_id</span><span class="o">=</span><span class="n">run_id</span><span class="p">,</span>
-<a id="__codelineno-3-32" name="__codelineno-3-32" href="#__codelineno-3-32"></a>    <span class="n">correlation</span><span class="o">=</span><span class="n">CorrelationContext</span><span class="p">(</span><span class="n">ingestion_run_id</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">run_id</span><span class="p">)),</span>
-<a id="__codelineno-3-33" name="__codelineno-3-33" href="#__codelineno-3-33"></a><span class="p">)</span>
-<a id="__codelineno-3-34" name="__codelineno-3-34" href="#__codelineno-3-34"></a>
-<a id="__codelineno-3-35" name="__codelineno-3-35" href="#__codelineno-3-35"></a><span class="n">source_adapter</span> <span class="o">=</span> <span class="n">HttpSourceV2</span><span class="p">(</span><span class="n">source_id</span><span class="o">=</span><span class="s2">"api.partner.customers"</span><span class="p">)</span>
-<a id="__codelineno-3-36" name="__codelineno-3-36" href="#__codelineno-3-36"></a><span class="n">result</span> <span class="o">=</span> <span class="n">source_adapter</span><span class="o">.</span><span class="n">acquire</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
-<a id="__codelineno-3-37" name="__codelineno-3-37" href="#__codelineno-3-37"></a>
-<a id="__codelineno-3-38" name="__codelineno-3-38" href="#__codelineno-3-38"></a><span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">status</span><span class="o">.</span><span class="n">value</span> <span class="o">==</span> <span class="s2">"succeeded"</span><span class="p">:</span>
-<a id="__codelineno-3-39" name="__codelineno-3-39" href="#__codelineno-3-39"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Acquisition réussie : </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">bytes_read</span><span class="si">}</span><span class="s2"> octets reçus (SHA-256: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">fingerprint</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">search</span> <span class="o">=</span> <span class="n">Source</span><span class="o">.</span><span class="n">http</span><span class="p">(</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>    <span class="n">url</span><span class="o">=</span><span class="s2">"https://api.partner.example/v1/customers/search"</span><span class="p">,</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>    <span class="n">metadata</span><span class="o">=</span><span class="p">(</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>        <span class="p">(</span><span class="s2">"http_method"</span><span class="p">,</span> <span class="s2">"POST"</span><span class="p">),</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>        <span class="p">(</span><span class="s2">"http_payload"</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="s2">"status"</span><span class="p">:</span> <span class="s2">"active"</span><span class="p">,</span> <span class="s2">"limit"</span><span class="p">:</span> <span class="mi">1000</span><span class="p">})),</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>        <span class="p">(</span><span class="s2">"http_idempotent"</span><span class="p">,</span> <span class="s2">"true"</span><span class="p">),</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>    <span class="p">),</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="p">)</span>
 </code></pre></div>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Clé</th>
+<th style="text-align: left;">Valeur</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>http_method</code></td>
+<td style="text-align: left;"><code>GET</code> (défaut), <code>HEAD</code>, <code>POST</code> ou <code>PUT</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>http_payload</code></td>
+<td style="text-align: left;">Corps de la requête</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>http_idempotent</code></td>
+<td style="text-align: left;"><code>true</code> si la requête peut être envoyée plusieurs fois sans risque, <code>false</code> par défaut</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Un <code>POST</code> ou un <code>PUT</code> n'est envoyé qu'une fois.</strong> Après un délai expiré ou une erreur 5xx, le serveur a peut-être déjà traité la requête, et la renvoyer pourrait créer un doublon. Déclarez <code>http_idempotent</code> à <code>true</code> seulement si la répétition est sans effet, par exemple pour une recherche.</p>
+<p>Aucun en-tête <code>Content-Type</code> n'est ajouté. Si l'API en exige un, renvoyez-le depuis le résolveur d'identifiants de la section suivante.</p>
 <hr />
-<h2 id="4-authentification-rafraichissement-oauth-20">4. Authentification &amp; Rafraîchissement OAuth 2.0</h2>
-<p>Le module <code>pyingestkit.adapters.http.oauth</code> propose une gestion complète et thread-safe du cycle de vie des jetons OAuth 2.0, avec détection automatique des expirations et réémission transparente sur erreur 401.</p>
-<h3 id="flux-machine-to-machine-client_credentials">Flux Machine-to-Machine : <code>client_credentials</code></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.adapters.http</span><span class="w"> </span><span class="kn">import</span> <span class="n">HttpSourceV2</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.adapters.http.oauth</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>    <span class="n">ClientCredentialsOAuthProvider</span><span class="p">,</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>    <span class="n">OAuthTokenManager</span><span class="p">,</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="p">)</span>
+<h2 id="4-sauthentifier">4. S'authentifier</h2>
+<p>La source ne porte qu'une référence. Le secret est lu au moment de la requête et n'est jamais enregistré.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.adapters.http</span><span class="w"> </span><span class="kn">import</span> <span class="n">HttpCredentialResolverV2</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.domain.resources</span><span class="w"> </span><span class="kn">import</span> <span class="n">CredentialReference</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>
 <a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="c1"># 1. Configuration du fournisseur OAuth Client Credentials</span>
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="n">token_provider</span> <span class="o">=</span> <span class="n">ClientCredentialsOAuthProvider</span><span class="p">(</span>
-<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>    <span class="n">token_url</span><span class="o">=</span><span class="s2">"https://auth.partner.example.com/oauth/token"</span><span class="p">,</span>
-<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>    <span class="n">client_id</span><span class="o">=</span><span class="s2">"ingest_service_prod"</span><span class="p">,</span>
-<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a>    <span class="n">client_secret</span><span class="o">=</span><span class="s2">"s3cr3t_cl13nt_k3y"</span><span class="p">,</span>
-<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>    <span class="n">scope</span><span class="o">=</span><span class="s2">"datasets:read offline_access"</span><span class="p">,</span>
-<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="p">)</span>
-<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a>
-<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="c1"># 2. Initialisation du gestionnaire de jetons avec marge préemptive</span>
-<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="n">token_manager</span> <span class="o">=</span> <span class="n">OAuthTokenManager</span><span class="p">(</span>
-<a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a>    <span class="n">provider</span><span class="o">=</span><span class="n">token_provider</span><span class="p">,</span>
-<a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a>    <span class="n">clock_skew_seconds</span><span class="o">=</span><span class="mi">60</span><span class="p">,</span> <span class="c1"># Renouvelle le jeton 60 secondes avant l'expiration réelle</span>
-<a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="p">)</span>
-<a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a>
-<a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="c1"># 3. Association à l'adaptateur source</span>
-<a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a><span class="n">source</span> <span class="o">=</span> <span class="n">HttpSourceV2</span><span class="p">(</span>
-<a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a>    <span class="n">source_id</span><span class="o">=</span><span class="s2">"api.partner.secured"</span><span class="p">,</span>
-<a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a>    <span class="n">token_manager</span><span class="o">=</span><span class="n">token_manager</span><span class="p">,</span>
-<a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a><span class="p">)</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="k">def</span><span class="w"> </span><span class="nf">headers_for</span><span class="p">(</span><span class="n">reference</span><span class="p">:</span> <span class="n">CredentialReference</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>    <span class="k">return</span> <span class="p">{</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>        <span class="s2">"Authorization"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Bearer </span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s1">'PARTNER_API_TOKEN'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>        <span class="s2">"Content-Type"</span><span class="p">:</span> <span class="s2">"application/json"</span><span class="p">,</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a>    <span class="p">}</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="n">connector</span> <span class="o">=</span> <span class="n">HttpSourceConnector</span><span class="p">(</span>
+<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a>    <span class="n">policy</span><span class="o">=</span><span class="n">policy</span><span class="p">,</span>
+<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a>    <span class="n">credential_resolver</span><span class="o">=</span><span class="n">HttpCredentialResolverV2</span><span class="p">(</span><span class="n">headers_for</span><span class="p">),</span>
+<a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="p">)</span>
+<a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="n">source</span> <span class="o">=</span> <span class="n">Source</span><span class="o">.</span><span class="n">http</span><span class="p">(</span>
+<a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a>    <span class="n">url</span><span class="o">=</span><span class="s2">"https://api.partner.example/v1/orders.csv"</span><span class="p">,</span>
+<a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a>    <span class="n">credential</span><span class="o">=</span><span class="n">CredentialReference</span><span class="p">(</span><span class="s2">"partner-api"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"env"</span><span class="p">),</span>
+<a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="p">)</span>
 </code></pre></div>
-<h3 id="flux-utilisateur-delegue-refresh_token">Flux Utilisateur Délégué : <code>refresh_token</code></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.adapters.http</span><span class="w"> </span><span class="kn">import</span> <span class="n">HttpSourceV2</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.adapters.http.oauth</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>    <span class="n">OAuthTokenManager</span><span class="p">,</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>    <span class="n">RefreshTokenOAuthProvider</span><span class="p">,</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="p">)</span>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="n">token_provider</span> <span class="o">=</span> <span class="n">RefreshTokenOAuthProvider</span><span class="p">(</span>
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>    <span class="n">token_url</span><span class="o">=</span><span class="s2">"https://auth.cloud.example.com/oauth/v2/token"</span><span class="p">,</span>
-<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>    <span class="n">client_id</span><span class="o">=</span><span class="s2">"client_app_id"</span><span class="p">,</span>
-<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>    <span class="n">client_secret</span><span class="o">=</span><span class="s2">"client_secret_value"</span><span class="p">,</span>
-<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a>    <span class="n">refresh_token</span><span class="o">=</span><span class="s2">"r3fr3sh_t0k3n_v4lu3"</span><span class="p">,</span>
-<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="p">)</span>
-<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>
-<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="n">token_manager</span> <span class="o">=</span> <span class="n">OAuthTokenManager</span><span class="p">(</span><span class="n">provider</span><span class="o">=</span><span class="n">token_provider</span><span class="p">)</span>
-<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a>
-<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="n">source</span> <span class="o">=</span> <span class="n">HttpSourceV2</span><span class="p">(</span>
-<a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a>    <span class="n">source_id</span><span class="o">=</span><span class="s2">"api.cloud.reporting"</span><span class="p">,</span>
-<a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a>    <span class="n">token_manager</span><span class="o">=</span><span class="n">token_manager</span><span class="p">,</span>
-<a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a><span class="p">)</span>
+<h3 id="oauth-20">OAuth 2.0</h3>
+<p><code>OAuthTokenManager</code> demande le jeton, le garde en mémoire et le renouvelle avant son expiration. La source doit déclarer un <code>credential</code>, sinon aucun jeton n'est envoyé.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.adapters.http</span><span class="w"> </span><span class="kn">import</span> <span class="n">ClientCredentialsOAuthProvider</span><span class="p">,</span> <span class="n">OAuthTokenManager</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">manager</span> <span class="o">=</span> <span class="n">OAuthTokenManager</span><span class="p">(</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>    <span class="n">provider</span><span class="o">=</span><span class="n">ClientCredentialsOAuthProvider</span><span class="p">(</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>        <span class="n">token_url</span><span class="o">=</span><span class="s2">"https://auth.partner.example/oauth/token"</span><span class="p">,</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>        <span class="n">client_id</span><span class="o">=</span><span class="s2">"ingest-service"</span><span class="p">,</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>        <span class="n">client_secret</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"PARTNER_CLIENT_SECRET"</span><span class="p">],</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>        <span class="n">scopes</span><span class="o">=</span><span class="p">(</span><span class="s2">"datasets:read"</span><span class="p">,),</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>    <span class="p">),</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>    <span class="n">clock_skew_seconds</span><span class="o">=</span><span class="mf">60.0</span><span class="p">,</span>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="p">)</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="n">connector</span> <span class="o">=</span> <span class="n">HttpSourceConnector</span><span class="p">(</span><span class="n">policy</span><span class="o">=</span><span class="n">policy</span><span class="p">,</span> <span class="n">oauth_manager</span><span class="o">=</span><span class="n">manager</span><span class="p">)</span>
 </code></pre></div>
-<h3 id="mecanisme-de-gestion-des-401-masquage-des-secrets">Mécanisme de Gestion des 401 &amp; Masquage des Secrets</h3>
+<p>Avec un jeton de rafraîchissement :</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pyingestkit.adapters.http</span><span class="w"> </span><span class="kn">import</span> <span class="n">RefreshTokenOAuthProvider</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">manager</span> <span class="o">=</span> <span class="n">OAuthTokenManager</span><span class="p">(</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>    <span class="n">provider</span><span class="o">=</span><span class="n">RefreshTokenOAuthProvider</span><span class="p">(</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>        <span class="n">token_url</span><span class="o">=</span><span class="s2">"https://auth.partner.example/oauth/token"</span><span class="p">,</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>        <span class="n">client_id</span><span class="o">=</span><span class="s2">"ingest-service"</span><span class="p">,</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>        <span class="n">refresh_token</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"PARTNER_REFRESH_TOKEN"</span><span class="p">],</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>        <span class="n">client_secret</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"PARTNER_CLIENT_SECRET"</span><span class="p">],</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>    <span class="p">)</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="p">)</span>
+</code></pre></div>
+<p>Sur une réponse 401, le jeton est renouvelé et la requête renvoyée une seule fois, y compris pour un <code>POST</code> : le serveur l'avait refusée.</p>
+<hr />
+<h2 id="5-redirections">5. Redirections</h2>
+<p>Chaque redirection est vérifiée avec la même politique avant d'être suivie.</p>
 <ul>
-<li><strong>Rejeu Unique Sécurisé</strong> : Lorsqu'un endpoint distant répond par un code HTTP <code>401 Unauthorized</code>, l'adaptateur invalide le cache mémoire du jeton, sollicite immédiatement un nouveau token via le provider, et rejoue la requête une unique fois. Si l'échec persiste, l'erreur est levée pour prévenir toute boucle infinie.</li>
-<li><strong>Masquage Strict des Secrets (Redaction)</strong> : Les représentations <code>repr()</code> de <code>OAuthToken</code>, <code>ClientCredentialsOAuthProvider</code> et <code>RefreshTokenOAuthProvider</code> masquent systématiquement les jetons et secrets (<code>access_token="[REDACTED]"</code>, <code>client_secret="[REDACTED]"</code>), empêchant toute fuite dans les journaux d'audit ou les tracebacks.</li>
+<li><strong>Changement d'origine</strong> (schéma, hôte ou port) : les en-têtes d'authentification ne sont pas transmis, et ne sont pas rétablis ensuite.</li>
+<li><strong>303, ou 301 et 302 après un <code>POST</code></strong> : la suite est un <code>GET</code> sans corps.</li>
+<li><strong>307 et 308 avec un corps, vers une autre origine</strong> : l'acquisition échoue avec <code>acquisition.http.redirect_forbidden</code>.</li>
 </ul>
 <hr />
-<h2 id="5-resilience-reseau-full-jitter-incertitude">5. Résilience Réseau, Full Jitter &amp; Incertitude</h2>
-<p>Les appels HTTP réseau sont intrinsèquement sujets aux fluctuations de latence et aux déconnexions transitoires. PyIngestKit implémente une stratégie de robustesse avancée :</p>
-<h3 id="strategie-de-retry-full-jitter">Stratégie de Retry Full Jitter</h3>
-<p>Pour éviter l'effet "troupeau mugissant" (thundering herd) sur les services distants en cas de panne globale, les retentatives appliquent un délai aléatoire uniforme :
-$$\text{Sleep} = \text{Uniform}(0, \min(\text{max_backoff}, \text{base} \times 2^{\text{attempt}}))$$</p>
-<h3 id="traitement-de-lincertitude-reseau-outcomeuncertainty">Traitement de l'Incertitude Réseau (<code>OutcomeUncertainty</code>)</h3>
-<ul>
-<li>Pour une requête idempotente (<code>GET</code>), un timeout réseau donne lieu à une retentative sûre.</li>
-<li>Pour une requête à effet de bord (<code>POST</code>, <code>PUT</code>), si la connexion est interrompue après l'envoi des en-têtes sans accusé de réception, le statut de l'opération distante est inconnu.</li>
-<li>PyIngestKit qualifie cette situation avec <code>OutcomeUncertainty.REQUIRES_RECONCILIATION</code>, alertant le pipeline orchestrateur qu'une étape de vérification est indispensable avant toute réémission.</li>
-</ul>
+<h2 id="6-reessais-et-echecs-incertains">6. Réessais et échecs incertains</h2>
+<p><code>GET</code> et <code>HEAD</code>, ainsi que les écritures déclarées idempotentes, sont envoyés au plus <code>max_attempts</code> fois (3 par défaut) après un délai expiré, une erreur de transport ou un statut 408, 425, 429, 500, 502, 503 ou 504. L'attente est aléatoire, entre zéro et un plafond qui double à chaque essai. Un en-tête <code>Retry-After</code> en secondes est respecté, jusqu'à <code>max_retry_after_seconds</code>.</p>
+<p>Pour un <code>POST</code> ou un <code>PUT</code> interrompu, l'échec indique que le résultat est inconnu :</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Situation</th>
+<th style="text-align: left;"><code>uncertainty</code></th>
+<th style="text-align: left;"><code>retryability</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>GET</code></td>
+<td style="text-align: left;"><code>KNOWN</code></td>
+<td style="text-align: left;"><code>RETRYABLE</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>POST</code> ou <code>PUT</code></td>
+<td style="text-align: left;"><code>REQUIRES_RECONCILIATION</code></td>
+<td style="text-align: left;"><code>RETRYABLE_AFTER_RECONCILIATION</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>POST</code> ou <code>PUT</code> déclaré idempotent</td>
+<td style="text-align: left;"><code>REQUIRES_RECONCILIATION</code></td>
+<td style="text-align: left;"><code>RETRYABLE</code></td>
+</tr>
+</tbody>
+</table>
+<p>Dans le deuxième cas, vérifiez l'état côté serveur avant de relancer l'ingestion.</p>
 <hr />
-<h2 id="6-bonnes-pratiques-precautions-operationnelles">6. Bonnes Pratiques &amp; Précautions Opérationnelles</h2>
-<blockquote>
-<p>[!IMPORTANT]
-<strong>Ne jamais désactiver globalement la politique anti-SSRF en production</strong> : L'activation de <code>allow_private_networks=True</code> ne doit être réservée qu'aux environnements de développement local ou d'intégration continue isolée. Privilégiez systématiquement l'ajout explicite de plages d'IP ciblées via <code>allowed_ip_ranges</code>.</p>
-<p>[!TIP]
-<strong>Utilisation conjointe avec des proxys d'entreprise</strong> : Si vos requêtes doivent traverser un proxy HTTP sortant, veillez à ce que l'URL du proxy soit configurée au niveau de l'environnement (<code>HTTPS_PROXY</code>) et que la résolution DNS locale autorise l'accès à ce relais.</p>
-</blockquote>
+<h2 id="7-parametres-durl-enregistres">7. Paramètres d'URL enregistrés</h2>
+<p>L'URL enregistrée dans la provenance ne garde que les paramètres connus : <code>page</code>, <code>page_size</code>, <code>per_page</code>, <code>limit</code>, <code>offset</code>, <code>sort</code>, <code>order</code> et <code>format</code>. Les autres sont envoyés au serveur mais retirés des preuves, car un paramètre inconnu peut contenir un secret. Leur nombre figure dans <code>redacted_query_fields</code>.</p>
+<p>Pour garder un paramètre utile à la traçabilité, déclarez la liste complète :</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">policy</span> <span class="o">=</span> <span class="n">HttpAccessPolicy</span><span class="p">(</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>    <span class="n">allowed_hosts</span><span class="o">=</span><span class="p">(</span><span class="s2">"api.partner.example"</span><span class="p">,),</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>    <span class="n">persisted_query_parameters</span><span class="o">=</span><span class="p">(</span><span class="s2">"page"</span><span class="p">,</span> <span class="s2">"region"</span><span class="p">,</span> <span class="s2">"dataset"</span><span class="p">),</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="p">)</span>
+</code></pre></div>
+<p>Deux URL qui ne diffèrent que par un paramètre retiré ont le même <code>resource_id</code>. Déclarez les paramètres qui distinguent vos ressources.</p>
+<p>Un nom qui évoque un secret, comme <code>token</code> ou <code>client_secret</code>, est refusé dans cette liste.</p>
+<p>Le client par défaut n'écrit pas les URL dans les journaux. Si vous fournissez votre propre <code>httpx.Client</code>, HTTPX journalise chaque URL complète au niveau <code>INFO</code>.</p>
 
 
 

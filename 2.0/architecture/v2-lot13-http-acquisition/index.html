@@ -3189,12 +3189,14 @@ headers remain transport-local. They are never copied into:</p>
 <li>response size;</li>
 <li>SHA-256.</li>
 </ul>
-<p>Sensitive query parameters introduced by a redirect are removed before any URL
-crosses the persistence boundary.</p>
+<p>Since 2.2.1, only the query parameters listed in
+<code>HttpAccessPolicy.persisted_query_parameters</code> cross the persistence boundary.</p>
 <p>Arbitrary response headers are not persisted.</p>
 <h2 id="retry-behavior">Retry behavior</h2>
 <p>LOT-13 retries a bounded set of transient statuses plus timeout/transport
 failures.</p>
+<p>Since 2.2.1, <code>POST</code> and <code>PUT</code> requests are sent once unless the source declares
+the metadata <code>http_idempotent</code> as <code>true</code>.</p>
 <p>The default retry statuses are:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>408 425 429 500 502 503 504
 </code></pre></div>
