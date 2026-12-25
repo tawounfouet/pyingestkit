@@ -35,17 +35,23 @@ Create `ingest.py`:
 from pathlib import Path
 
 from pyingestkit import IngestionDefinition, IngestionRuntime, Source
-from pyingestkit.adapters.filesystem import FileArtifactStore, FileSourceConnector
+from pyingestkit.adapters.filesystem import (
+    FileAccessPolicy,
+    FileArtifactStore,
+    FileDatasetVersionStore,
+    FileSourceConnector,
+)
 from pyingestkit.application.decoders import DecoderRegistry
 from pyingestkit.application.sources import SourceRegistry
 from pyingestkit.decoders import CsvDecoder
-from pyingestkit.stores import FileDatasetVersionStore
 
+base = Path.cwd()
+root = base / ".pyingest"
 
-root = Path("./.pyingest-v2")
-
-sources = SourceRegistry([FileSourceConnector()])
-decoders = DecoderRegistry([CsvDecoder()])
+sources = SourceRegistry()
+sources.register(FileSourceConnector(policy=FileAccessPolicy(allowed_roots=(base,))))
+decoders = DecoderRegistry()
+decoders.register(CsvDecoder())
 
 runtime = IngestionRuntime(
     sources=sources,
@@ -54,15 +60,18 @@ runtime = IngestionRuntime(
     versions=FileDatasetVersionStore(root=root / "datasets"),
 )
 
-definition = IngestionDefinition(
-    name="customers",
-    source=Source.file(path="./customers.csv"),
-    decoder="csv",
-    dataset="customers",
+result = runtime.run(
+    IngestionDefinition(
+        name="customers",
+        source=Source.file(path=str(base / "customers.csv")),
+        decoder="csv",
+        dataset="customers",
+    )
 )
 
-result = runtime.run(definition)
-print(result.status)
+if not result.succeeded:
+    raise SystemExit(result.failure.message_summary)
+print(result.status.value, result.dataset_version.version_id)
 ```
 
 ## 4. Run the ingestion
@@ -70,6 +79,8 @@ print(result.status)
 ```bash
 python ingest.py
 ```
+
+The program prints `succeeded` and the identifier of the dataset version. `FileAccessPolicy` lists the folders the connector may read: a file outside them is refused.
 
 The runtime acquires the local file, preserves durable RAW evidence, decodes the CSV and creates the governed V2 ingestion result through the same stable runtime entry point qualified for 2.2.0.
 
@@ -106,9 +117,10 @@ The base installation remains provider-neutral. Qualified optional provider fami
 python -m pip install "pyingestkit[http]==2.2.0"
 python -m pip install "pyingestkit[postgres]==2.2.0"
 python -m pip install "pyingestkit[s3]==2.2.0"
-python -m pip install "pyingestkit[excel]==2.2.0"
-python -m pip install "pyingestkit[parquet]==2.2.0"
+python -m pip install "pyingestkit[cli]==2.2.0"
 ```
+
+The `excel` and `parquet` extras only serve the historical V1 parsers. There is no V2 decoder for these formats yet.
 
 See the [2.x provider compatibility matrix](../reference/provider-compatibility-v2.md) for the evidence-backed support boundaries.
 

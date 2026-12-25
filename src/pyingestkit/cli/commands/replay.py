@@ -30,11 +30,19 @@ from pyingestkit.cli.common import (
     project_config_or_exit,
 )
 from pyingestkit.cli.console import console
+from pyingestkit.cli.exit_codes import ExitCode
 from pyingestkit.core.exceptions import ReplayError, ReplayMismatchError
 from pyingestkit.domain.artifacts import ArtifactIntegrityError
 from pyingestkit.domain.governance import ConditionalPublicationStatus
 from pyingestkit.replay import ReplayService
 from pyingestkit.runtime import Runner
+
+_PUBLICATION_EXIT_CODES = {
+    ConditionalPublicationStatus.SUCCEEDED: ExitCode.SUCCESS,
+    ConditionalPublicationStatus.CONFLICT: ExitCode.PUBLICATION_CONFLICT,
+    ConditionalPublicationStatus.FAILED: ExitCode.EXECUTION_FAILURE,
+    ConditionalPublicationStatus.UNKNOWN_OUTCOME: ExitCode.PUBLICATION_UNCERTAIN,
+}
 
 
 def replay_command(
@@ -144,7 +152,7 @@ def replay_command(
             try:
                 publication_outcome = service.publish_replay(result, publisher=publisher)
             except (ValueError, OSError, RuntimeError) as exc:
-                fail(f"CAS publication failed: {exc}", code=1)
+                fail(f"CAS publication failed: {exc}", code=ExitCode.EXECUTION_FAILURE)
 
         if json_output:
             payload = {
@@ -165,6 +173,9 @@ def replay_command(
             if publication_outcome is not None:
                 payload["publication_operation_id"] = str(publication_outcome.intent.operation_id)
                 payload["publication_status"] = publication_outcome.status.value
+                payload["publication_error"] = (
+                    publication_outcome.failure.error_code if publication_outcome.failure else None
+                )
                 payload["revision"] = (
                     publication_outcome.snapshot.revision.value
                     if publication_outcome.snapshot and publication_outcome.snapshot.revision
@@ -197,12 +208,18 @@ def replay_command(
                     else "N/A"
                 )
                 table.add_row("[bold]CAS Publication:[/bold]", f"{pub_status} (rev: {rev})")
+                if publication_outcome.failure is not None:
+                    table.add_row(
+                        "[bold]Reason:[/bold]", publication_outcome.failure.message_summary
+                    )
             console.print(
                 Panel(table, title="[bold green]Replay Provenance Execution[/bold green]")
             )
 
         if not result.succeeded:
             raise typer.Exit(code=1)
+        if publication_outcome is not None:
+            raise typer.Exit(code=_PUBLICATION_EXIT_CODES[publication_outcome.status])
         return
 
     # V1 Replay Service Legacy Path

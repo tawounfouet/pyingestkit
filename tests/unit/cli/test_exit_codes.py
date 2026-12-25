@@ -12,6 +12,8 @@ def test_exit_code_values_are_deterministic() -> None:
     assert int(ExitCode.VALIDATION_ERROR) == 2
     assert int(ExitCode.EXECUTION_FAILURE) == 3
     assert int(ExitCode.SECURITY_ERROR) == 4
+    assert int(ExitCode.PUBLICATION_CONFLICT) == 5
+    assert int(ExitCode.PUBLICATION_UNCERTAIN) == 6
     assert int(ExitCode.MISSING_OPTIONAL_DEPENDENCY) == 11
     assert int(ExitCode.FILESYSTEM_ERROR) == 12
     assert int(ExitCode.INTERNAL_ERROR) == 70
@@ -34,6 +36,8 @@ def test_all_expected_exit_codes_exist() -> None:
         "VALIDATION_ERROR",
         "EXECUTION_FAILURE",
         "SECURITY_ERROR",
+        "PUBLICATION_CONFLICT",
+        "PUBLICATION_UNCERTAIN",
         "MISSING_OPTIONAL_DEPENDENCY",
         "FILESYSTEM_ERROR",
         "INTERNAL_ERROR",

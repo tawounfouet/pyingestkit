@@ -2,21 +2,37 @@ from __future__ import annotations
 
 import json
 import re
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
+import pytest
 from typer.testing import CliRunner
 
-from pyingestkit.adapters.filesystem import FileArtifactStore, FileDatasetVersionStore
+from pyingestkit.adapters.filesystem import (
+    FileArtifactStore,
+    FileConditionalDatasetPublisher,
+    FileDatasetVersionStore,
+)
+from pyingestkit.adapters.filesystem.conditional_publisher import _interprocess_lock
 from pyingestkit.adapters.formats.json import JsonDecoder
+from pyingestkit.adapters.memory import MemoryPublicationLedger
 from pyingestkit.application.decoders import DecoderRegistry
 from pyingestkit.application.runtime import IngestionRuntime
 from pyingestkit.application.sources import SourceRegistry
 from pyingestkit.cli.app import app
+from pyingestkit.cli.commands import replay as replay_module
+from pyingestkit.cli.exit_codes import ExitCode
 from pyingestkit.domain.artifacts import (
     ArtifactKind,
     ArtifactRetention,
     PutArtifactRequest,
+)
+from pyingestkit.domain.governance import (
+    PublicationIntent,
+    PublicationOperationId,
+    PublicationSnapshot,
 )
 from pyingestkit.domain.ingestion import IngestionDefinition
 from pyingestkit.domain.resources import ResourceReference
@@ -165,3 +181,82 @@ def test_replay_cli_provenance_json_with_publish(tmp_path: Path) -> None:
     assert data["published"] is True
     assert data["publication_status"] == "succeeded"
     assert data["lineage_id"] is not None
+
+
+class _FastPublisher(FileConditionalDatasetPublisher):
+    """Real publisher that gives up quickly on a held lock."""
+
+    def __init__(self, **options: Any) -> None:
+        super().__init__(**options, lock_timeout_seconds=0.05)
+
+
+class _OvertakenPublisher(FileConditionalDatasetPublisher):
+    """Real publisher overtaken by another writer after it read the current revision."""
+
+    def inspect(self, dataset_id: str) -> PublicationSnapshot:
+        observed = super().inspect(dataset_id)
+        assert observed.published_dataset is not None
+        run_id = IngestionRunId.new()
+        FileConditionalDatasetPublisher(
+            store=self.store, ledger=MemoryPublicationLedger()
+        ).compare_and_publish(
+            PublicationIntent(
+                operation_id=PublicationOperationId.new(),
+                dataset_version=observed.published_dataset.version,
+                expected_revision=observed.revision,
+                ingestion_run_id=run_id,
+                correlation=CorrelationContext(ingestion_run_id=str(run_id)),
+                requested_at=_NOW,
+            )
+        )
+        return observed
+
+
+class _InterruptedPublisher(FileConditionalDatasetPublisher):
+    """Real publisher interrupted just after it replaced the pointer."""
+
+    def __init__(self, **options: Any) -> None:
+        def interrupt(phase: str) -> None:
+            if phase == "after_replace":
+                raise OSError("interrupted")
+
+        super().__init__(**options, fault_injector=interrupt)
+
+
+@pytest.mark.parametrize("json_output", [True, False])
+@pytest.mark.parametrize(
+    "publisher, lock_held, status, exit_code",
+    [
+        (_FastPublisher, True, "failed", ExitCode.EXECUTION_FAILURE),
+        (_OvertakenPublisher, False, "conflict", ExitCode.PUBLICATION_CONFLICT),
+        (_InterruptedPublisher, False, "unknown_outcome", ExitCode.PUBLICATION_UNCERTAIN),
+    ],
+)
+def test_replay_cli_exit_code_reports_the_publication_outcome(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    publisher: type[FileConditionalDatasetPublisher],
+    lock_held: bool,
+    status: str,
+    exit_code: ExitCode,
+    json_output: bool,
+) -> None:
+    dataset_id, version_id, _ = _setup_workspace_with_dataset(tmp_path)
+    monkeypatch.setattr(replay_module, "FileConditionalDatasetPublisher", publisher)
+    lock_path = tmp_path / "published" / dataset_id / ".current.governance.lock"
+    arguments = ["replay", "-d", dataset_id, "-v", version_id, "--publish"]
+    arguments += ["--workspace", str(tmp_path), "--config", str(tmp_path / "pyingest.yaml")]
+    if json_output:
+        arguments.append("--json")
+
+    with _interprocess_lock(lock_path, timeout_seconds=1) if lock_held else nullcontext():
+        result = CliRunner().invoke(app, arguments)
+
+    assert result.exit_code == exit_code
+    if json_output:
+        data = json.loads(result.stdout)
+        assert data["published"] is False
+        assert data["publication_status"] == status
+        assert data["publication_error"].startswith("governance.filesystem.")
+    else:
+        assert status.upper() in result.output

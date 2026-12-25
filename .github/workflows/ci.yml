@@ -221,6 +221,14 @@ jobs:
           else:
               raise SystemExit("PyTransformKit integration unexpectedly activated in base wheel")
           PY
+      - name: Published examples on the built wheel
+        run: /tmp/pyingestkit-v2-wheel/bin/python scripts/check_published_examples.py
+      - name: Documented CLI install on the built wheel
+        shell: bash
+        run: |
+          wheel="$(ls "$PWD"/dist/pyingestkit-*.whl | head -n 1)"
+          /tmp/pyingestkit-v2-wheel/bin/python -m pip install "pyingestkit[cli] @ file://$wheel"
+          /tmp/pyingestkit-v2-wheel/bin/pik doctor
       - name: Clean source-distribution install
         shell: bash
         run: |
