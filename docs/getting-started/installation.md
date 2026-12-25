@@ -4,7 +4,7 @@ PyIngestKit 2.2 requires Python 3.11 or newer. The stable release is qualified o
 
 ## Install PyIngestKit 2.2
 
-The canonical stable release is **2.2.0**.
+The canonical stable release is **2.2.1**.
 
 If PyIngestKit is available from your configured Python package index:
 
@@ -12,26 +12,26 @@ If PyIngestKit is available from your configured Python package index:
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install "pyingestkit==2.2.0"
+python -m pip install "pyingestkit==2.2.1"
 ```
 
 The GitHub release also publishes the qualified wheel and source distribution with SHA-256 checksums. You can install the downloaded wheel directly:
 
 ```bash
-python -m pip install ./pyingestkit-2.2.0-py3-none-any.whl
+python -m pip install ./pyingestkit-2.2.1-py3-none-any.whl
 ```
 
-See the [PyIngestKit 2.2.0 release notes](../releases/v2.2.0.md).
+See the [PyIngestKit 2.2.1 release notes](../releases/v2.2.1.md).
 
 ## Optional providers
 
 The base 2.x installation is provider-neutral. Install only the provider families required by your application:
 
 ```bash
-python -m pip install "pyingestkit[http]==2.2.0"
-python -m pip install "pyingestkit[postgres]==2.2.0"
-python -m pip install "pyingestkit[s3]==2.2.0"
-python -m pip install "pyingestkit[cli]==2.2.0"
+python -m pip install "pyingestkit[http]==2.2.1"
+python -m pip install "pyingestkit[postgres]==2.2.1"
+python -m pip install "pyingestkit[s3]==2.2.1"
+python -m pip install "pyingestkit[cli]==2.2.1"
 ```
 
 The `cli` extra is required by the `pik` command. The `excel` and `parquet` extras only serve the historical V1 parsers: there is no V2 decoder for these formats yet.
@@ -65,7 +65,7 @@ python -c "from pyingestkit import IngestionDefinition, IngestionRuntime, Source
 The expected stable version is:
 
 ```text
-2.2.0
+2.2.1
 ```
 
 ## Documentation contributors
