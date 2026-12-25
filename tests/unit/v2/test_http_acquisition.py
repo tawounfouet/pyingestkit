@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import pytest
+
 from pyingestkit.adapters.http import (
     HttpAccessPolicy,
     HttpCredentialResolverV2,
@@ -217,4 +219,63 @@ def test_http_policy_rejects_plain_http_by_default() -> None:
     assert result.status is AcquisitionStatus.FAILED
     assert result.failure is not None
     assert result.failure.error_code == "acquisition.http.insecure_scheme"
+    assert client.requests == []
+
+
+def test_policy_declares_which_query_parameters_are_persisted() -> None:
+    response = HttpResponseV2(200, "https://api.example.test/data.csv", (), b"id\n1\n")
+    url = "https://api.example.test/data.csv?page=1&region=eu&Dataset=people"
+
+    def locator(**overrides: object) -> str | None:
+        client = _SequenceClient(
+            [HttpResponseV2(200, url, response.headers, response.content)],
+        )
+        result = HttpSourceConnector(policy=_policy(**overrides), client=client).acquire(
+            _request(url=url)
+        )
+        assert result.resource is not None
+        return result.resource.locator
+
+    assert locator() == "https://api.example.test/data.csv?page=1"
+    assert (
+        locator(persisted_query_parameters=("region", "dataset"))
+        == "https://api.example.test/data.csv?region=eu&Dataset=people"
+    )
+    assert locator(persisted_query_parameters=()) == "https://api.example.test/data.csv"
+
+
+@pytest.mark.parametrize(
+    "value, error",
+    [
+        (["page"], TypeError),
+        ((" ",), ValueError),
+        (("page", "PAGE"), ValueError),
+        (("client_secret",), ValueError),
+        (("sig",), ValueError),
+    ],
+)
+def test_policy_rejects_unsafe_persisted_query_parameters(
+    value: object, error: type[Exception]
+) -> None:
+    with pytest.raises(error, match="persisted_query_parameters"):
+        _policy(persisted_query_parameters=value)
+
+
+def test_invalid_idempotence_declaration_is_refused_before_any_request() -> None:
+    client = _SequenceClient([])
+    run_id = IngestionRunId.new()
+
+    result = HttpSourceConnector(policy=_policy(), client=client).acquire(
+        AcquisitionRequest(
+            source=Source.http(
+                url="https://api.example.test/data.csv",
+                metadata=(("http_method", "POST"), ("http_idempotent", "maybe")),
+            ),
+            ingestion_run_id=run_id,
+            correlation=CorrelationContext(ingestion_run_id=str(run_id)),
+        )
+    )
+
+    assert result.failure is not None
+    assert result.failure.error_code == "acquisition.http.invalid_idempotent"
     assert client.requests == []

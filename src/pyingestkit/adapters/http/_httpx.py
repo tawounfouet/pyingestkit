@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from types import TracebackType
 from typing import Any, Self
 
@@ -24,7 +25,7 @@ class SsrfSafeNetworkBackend(httpcore.NetworkBackend):
 
     def __init__(self, validator: AntiSsrfValidator) -> None:
         self._validator = validator
-        self._real_backend = httpcore.NetworkBackend()
+        self._real_backend = httpcore.SyncBackend()
 
     def connect_tcp(
         self,
@@ -34,10 +35,24 @@ class SsrfSafeNetworkBackend(httpcore.NetworkBackend):
         local_address: str | None = None,
         socket_options: Iterable[Any] | None = None,
     ) -> httpcore.NetworkStream:
-        resolved_ips = self._validator.resolve_and_validate(host, port)
-        target_ip = resolved_ips[0]
+        *alternatives, last_ip = self._validator.resolve_and_validate(host, port)
+        for target_ip in alternatives:
+            try:
+                return self._connect(target_ip, port, timeout, local_address, socket_options)
+            except (httpcore.ConnectError, httpcore.ConnectTimeout):
+                continue  # Same host, next validated address (for example IPv6, then IPv4).
+        return self._connect(last_ip, port, timeout, local_address, socket_options)
+
+    def _connect(
+        self,
+        ip: str,
+        port: int,
+        timeout: float | None,
+        local_address: str | None,
+        socket_options: Iterable[Any] | None,
+    ) -> httpcore.NetworkStream:
         return self._real_backend.connect_tcp(
-            target_ip,
+            ip,
             port,
             timeout=timeout,
             local_address=local_address,
@@ -62,9 +77,10 @@ def create_ssrf_safe_transport(
     """Create an HTTPX transport with SSRF protection and DNS rebinding immunity."""
     effective_validator = validator or AntiSsrfValidator()
     backend = SsrfSafeNetworkBackend(effective_validator)
-    pool = httpcore.ConnectionPool(network_backend=backend)
-    transport = httpx.HTTPTransport()
-    transport._pool = pool
+    # The TLS context comes from HTTPX, so SSL_CERT_FILE and SSL_CERT_DIR are honoured.
+    ssl_context = httpx.create_ssl_context()
+    transport = httpx.HTTPTransport(verify=ssl_context)
+    transport._pool = httpcore.ConnectionPool(ssl_context=ssl_context, network_backend=backend)
     return transport
 
 
@@ -77,24 +93,38 @@ class HttpxHttpClientV2:
         client: httpx.Client | None = None,
         validator: AntiSsrfValidator | None = None,
     ) -> None:
+        self._transport: httpx.HTTPTransport | None = None
         if client is not None:
             self._client = client
-            self._owns_client = False
         else:
-            transport = create_ssrf_safe_transport(validator)
-            self._client = httpx.Client(transport=transport)
-            self._owns_client = True
+            self._transport = create_ssrf_safe_transport(validator)
+            self._client = httpx.Client(transport=self._transport)
+
+    @contextmanager
+    def _exchange(self, request: HttpRequestV2) -> Iterator[httpx.Response]:
+        native_request = self._client.build_request(
+            request.method,
+            request.url,
+            content=request.body if request.body else None,
+            headers=dict(request.headers),
+            timeout=request.timeout_seconds,
+        )
+        if self._transport is None:
+            response = self._client.send(native_request, stream=True, follow_redirects=False)
+        else:
+            # httpx.Client logs every URL at INFO level, query secrets included. Calling the
+            # transport directly keeps them out of the application logs.
+            response = self._transport.handle_request(native_request)
+            response.request = native_request
+            self._client.cookies.extract_cookies(response)
+        try:
+            yield response
+        finally:
+            response.close()
 
     def send(self, request: HttpRequestV2) -> HttpResponseV2:
         try:
-            with self._client.stream(
-                request.method,
-                request.url,
-                content=request.body if request.body else None,
-                headers=dict(request.headers),
-                timeout=request.timeout_seconds,
-                follow_redirects=False,
-            ) as response:
+            with self._exchange(request) as response:
                 content_length = response.headers.get("content-length")
                 if content_length is not None:
                     try:
@@ -130,7 +160,7 @@ class HttpxHttpClientV2:
             raise HttpTransportErrorV2(f"HTTP transport failed with {type(exc).__name__}.") from exc
 
     def close(self) -> None:
-        if self._owns_client:
+        if self._transport is not None:
             self._client.close()
 
     def __enter__(self) -> Self:

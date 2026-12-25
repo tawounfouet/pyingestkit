@@ -37,6 +37,7 @@ from pyingestkit.domain.runtime import (
     OutcomeUncertainty,
     Retryability,
 )
+from pyingestkit.domain.shared.validation import _looks_sensitive
 from pyingestkit.domain.sources import SourceKind
 from pyingestkit.ports.sources import (
     SourceConnectorCapability,
@@ -45,6 +46,17 @@ from pyingestkit.ports.sources import (
 
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 _DEFAULT_RETRY_STATUSES = (408, 425, 429, 500, 502, 503, 504)
+_WRITE_METHODS = frozenset({"POST", "PUT"})
+_DEFAULT_PERSISTED_QUERY_PARAMETERS = (
+    "page",
+    "page_size",
+    "per_page",
+    "limit",
+    "offset",
+    "sort",
+    "order",
+    "format",
+)
 _SENSITIVE_QUERY_KEYS = frozenset(
     {
         "access_token",
@@ -79,6 +91,7 @@ class HttpAccessPolicy:
     allowed_ip_ranges: tuple[str, ...] = ()
     retry_jitter: bool = True
     max_backoff_seconds: float = 30.0
+    persisted_query_parameters: tuple[str, ...] = _DEFAULT_PERSISTED_QUERY_PARAMETERS
 
     def __post_init__(self) -> None:
         if not isinstance(self.allowed_hosts, tuple):
@@ -147,10 +160,28 @@ class HttpAccessPolicy:
             raise TypeError("HttpAccessPolicy retry_jitter must be bool.")
         if not isinstance(self.max_backoff_seconds, (int, float)) or self.max_backoff_seconds < 0:
             raise ValueError("HttpAccessPolicy max_backoff_seconds must be >= 0.")
+        if not isinstance(self.persisted_query_parameters, tuple):
+            raise TypeError("HttpAccessPolicy persisted_query_parameters must be a tuple.")
+        for name in self.persisted_query_parameters:
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError(
+                    "HttpAccessPolicy persisted_query_parameters must be non-blank strings."
+                )
+            if name.lower() in _SENSITIVE_QUERY_KEYS or _looks_sensitive(name):
+                raise ValueError(
+                    "HttpAccessPolicy persisted_query_parameters must not contain "
+                    f"credential-like name {name!r}."
+                )
+        if len(self._persisted_query_names) != len(self.persisted_query_parameters):
+            raise ValueError("HttpAccessPolicy persisted_query_parameters must be unique.")
 
     @property
     def normalized_hosts(self) -> frozenset[str]:
         return frozenset(host.strip().lower().rstrip(".") for host in self.allowed_hosts)
+
+    @property
+    def _persisted_query_names(self) -> frozenset[str]:
+        return frozenset(name.lower() for name in self.persisted_query_parameters)
 
 
 class HttpCredentialResolverV2:
@@ -199,6 +230,31 @@ def _extract_http_options(
             elif norm_key in {"http_payload", "body", "payload"}:
                 body = value.encode("utf-8") if isinstance(value, str) else bytes(value)
     return method, body
+
+
+def _declared_idempotent(request: AcquisitionRequest) -> bool:
+    """Tell whether the source allows its POST or PUT request to be sent more than once."""
+    for key, value in request.source.metadata:
+        if key.strip().lower() == "http_idempotent":
+            normalized = value.strip().lower()
+            if normalized not in {"true", "false"}:
+                raise ValueError("http_idempotent must be 'true' or 'false'.")
+            return normalized == "true"
+    return False
+
+
+def _origin(url: str) -> tuple[str, str, int]:
+    parsed = urlsplit(url)
+    scheme = parsed.scheme.lower()
+    host = (parsed.hostname or "").lower().rstrip(".")
+    return scheme, host, parsed.port or (443 if scheme == "https" else 80)
+
+
+def _becomes_get(status_code: int, method: str) -> bool:
+    """Apply the usual redirect rule: 303 always reads, 301 and 302 read after a POST."""
+    if status_code == 303:
+        return method != "HEAD"
+    return status_code in {301, 302} and method == "POST"
 
 
 class HttpSourceConnector:
@@ -280,6 +336,17 @@ class HttpSourceConnector:
                 summary=f"HTTP source method {method!r} is not supported.",
             )
 
+        try:
+            may_repeat = method not in _WRITE_METHODS or _declared_idempotent(request)
+        except ValueError as exc:
+            return self._failed(
+                request,
+                code="acquisition.http.invalid_idempotent",
+                category=FailureCategory.CONFIGURATION,
+                retryability=Retryability.NON_RETRYABLE,
+                summary=f"HTTP source metadata is invalid: {exc}",
+            )
+
         validation_failure = self._validate_url(request.source.locator)
         if validation_failure is not None:
             return self._failed(
@@ -330,8 +397,13 @@ class HttpSourceConnector:
                 summary="HTTP credentials could not be resolved into request headers.",
             )
 
-        requested_url, _ = _sanitize_url_for_persistence(request.source.locator)
+        persisted_names = self._policy._persisted_query_names
+        requested_url, _ = _sanitize_url_for_persistence(request.source.locator, persisted_names)
         current_url = request.source.locator
+        # The declared method stays the reference for evidence and outcome uncertainty: a
+        # redirect may turn the exchange into a GET after the write was already received.
+        current_method = method
+        credentials_allowed = True
         redirect_count = 0
         total_attempts = 0
         response: HttpResponseV2 | None = None
@@ -342,10 +414,15 @@ class HttpSourceConnector:
                 response, attempts = self._send_with_retry(
                     client,
                     current_url,
-                    method,
+                    current_method,
                     body,
                     headers,
                     pinned_ip=pinned_ip,
+                    max_attempts=(
+                        self._policy.max_attempts
+                        if may_repeat or current_method not in _WRITE_METHODS
+                        else 1
+                    ),
                 )
                 total_attempts += attempts
 
@@ -353,6 +430,7 @@ class HttpSourceConnector:
                 if (
                     response.status_code == 401
                     and self._oauth_manager is not None
+                    and credentials_allowed
                     and not oauth_refreshed
                 ):
                     oauth_refreshed = True
@@ -361,7 +439,7 @@ class HttpSourceConnector:
                         headers = self._credential_headers(request, client)
                         continue
                     except (OAuthError, HttpTransportErrorV2, RuntimeError):
-                        return self._status_failure(request, response)
+                        return self._status_failure(request, response, method, may_repeat)
 
                 if response.status_code in _REDIRECT_STATUSES:
                     location = response.header("location")
@@ -409,12 +487,29 @@ class HttpSourceConnector:
                             summary="HTTP redirect target violates anti-SSRF policy.",
                         )
 
+                    if _becomes_get(response.status_code, current_method):
+                        current_method = "GET"
+                        body = b""
+                    if _origin(next_url) != _origin(current_url):
+                        if body:
+                            return self._failed(
+                                request,
+                                code="acquisition.http.redirect_forbidden",
+                                category=FailureCategory.AUTHORIZATION,
+                                retryability=Retryability.NON_RETRYABLE,
+                                summary=(
+                                    "HTTP redirect would send the request body to another origin."
+                                ),
+                            )
+                        credentials_allowed = False
+                        headers = ()
+
                     current_url = next_url
                     redirect_count += 1
                     continue
 
                 if not 200 <= response.status_code <= 299:
-                    return self._status_failure(request, response)
+                    return self._status_failure(request, response, method, may_repeat)
                 break
         except HttpResponseTooLargeErrorV2:
             return self._failed(
@@ -433,31 +528,23 @@ class HttpSourceConnector:
                 summary=f"HTTP source destination violates anti-SSRF policy: {exc}",
             )
         except HttpTimeoutErrorV2:
-            uncertainty = (
-                OutcomeUncertainty.REQUIRES_RECONCILIATION
-                if method in {"POST", "PUT"}
-                else OutcomeUncertainty.KNOWN
-            )
+            uncertainty, retryability = _interrupted_outcome(method, may_repeat)
             return self._failed(
                 request,
                 code="acquisition.http.timeout",
                 category=FailureCategory.TIMEOUT,
-                retryability=Retryability.RETRYABLE,
-                summary="HTTP acquisition timed out after exhausting retry attempts.",
+                retryability=retryability,
+                summary="HTTP acquisition timed out.",
                 uncertainty=uncertainty,
             )
         except HttpTransportErrorV2:
-            uncertainty = (
-                OutcomeUncertainty.REQUIRES_RECONCILIATION
-                if method in {"POST", "PUT"}
-                else OutcomeUncertainty.KNOWN
-            )
+            uncertainty, retryability = _interrupted_outcome(method, may_repeat)
             return self._failed(
                 request,
                 code="acquisition.http.transport",
                 category=FailureCategory.EXTERNAL_PROVIDER,
-                retryability=Retryability.RETRYABLE,
-                summary="HTTP transport failed after exhausting retry attempts.",
+                retryability=retryability,
+                summary="HTTP transport failed.",
                 uncertainty=uncertainty,
             )
         finally:
@@ -476,7 +563,9 @@ class HttpSourceConnector:
                 retryability=Retryability.NON_RETRYABLE,
                 summary="HTTP response resolved outside the configured network policy.",
             )
-        persisted_url, redacted_query_count = _sanitize_url_for_persistence(final_url)
+        persisted_url, redacted_query_count = _sanitize_url_for_persistence(
+            final_url, persisted_names
+        )
         media_type = _content_type(response.header("content-type"))
         checksum = hashlib.sha256(response.content).hexdigest()
         metadata = [
@@ -575,6 +664,8 @@ class HttpSourceConnector:
         body: bytes,
         headers: tuple[tuple[str, str], ...],
         pinned_ip: str | None = None,
+        *,
+        max_attempts: int,
     ) -> tuple[HttpResponseV2, int]:
         attempt = 0
         while True:
@@ -592,15 +683,12 @@ class HttpSourceConnector:
                     )
                 )
             except (HttpTimeoutErrorV2, HttpTransportErrorV2):
-                if attempt >= self._policy.max_attempts:
+                if attempt >= max_attempts:
                     raise
                 self._sleep(self._backoff_delay(attempt, None))
                 continue
 
-            if (
-                response.status_code in self._policy.retry_statuses
-                and attempt < self._policy.max_attempts
-            ):
+            if response.status_code in self._policy.retry_statuses and attempt < max_attempts:
                 self._sleep(self._backoff_delay(attempt, response))
                 continue
             return response, attempt
@@ -677,8 +765,11 @@ class HttpSourceConnector:
         self,
         request: AcquisitionRequest,
         response: HttpResponseV2,
+        method: str,
+        may_repeat: bool,
     ) -> AcquisitionResult:
         status = response.status_code
+        uncertainty = OutcomeUncertainty.KNOWN
         if status == 401:
             category = FailureCategory.AUTHENTICATION
             retryability = Retryability.NON_RETRYABLE
@@ -694,6 +785,8 @@ class HttpSourceConnector:
         elif status in self._policy.retry_statuses:
             category = FailureCategory.TRANSIENT
             retryability = Retryability.RETRYABLE
+            if status == 408 or status >= 500:
+                uncertainty, retryability = _interrupted_outcome(method, may_repeat)
         else:
             category = FailureCategory.EXTERNAL_PROVIDER
             retryability = Retryability.NON_RETRYABLE
@@ -704,6 +797,7 @@ class HttpSourceConnector:
             category=category,
             retryability=retryability,
             summary="HTTP source returned a non-success status.",
+            uncertainty=uncertainty,
             details=(("status_code", str(status)),),
         )
 
@@ -738,6 +832,16 @@ class HttpSourceConnector:
         )
 
 
+def _interrupted_outcome(method: str, may_repeat: bool) -> tuple[OutcomeUncertainty, Retryability]:
+    """Qualify an exchange whose effect on the server is unknown."""
+    if method not in _WRITE_METHODS:
+        return OutcomeUncertainty.KNOWN, Retryability.RETRYABLE
+    return (
+        OutcomeUncertainty.REQUIRES_RECONCILIATION,
+        Retryability.RETRYABLE if may_repeat else Retryability.RETRYABLE_AFTER_RECONCILIATION,
+    )
+
+
 def _content_type(value: str | None) -> str | None:
     if value is None:
         return None
@@ -750,12 +854,13 @@ def _format_from_url(url: str) -> str | None:
     return suffix or None
 
 
-def _sanitize_url_for_persistence(url: str) -> tuple[str, int]:
+def _sanitize_url_for_persistence(url: str, persisted_names: frozenset[str]) -> tuple[str, int]:
+    """Keep only the declared query parameters: an unknown name may carry a secret."""
     parsed = urlsplit(url)
     safe_query: list[tuple[str, str]] = []
     redacted = 0
     for key, value in parse_qsl(parsed.query, keep_blank_values=True):
-        if key.lower() in _SENSITIVE_QUERY_KEYS:
+        if key.lower() not in persisted_names:
             redacted += 1
             continue
         safe_query.append((key, value))

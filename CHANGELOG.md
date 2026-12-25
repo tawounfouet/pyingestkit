@@ -12,11 +12,22 @@ All notable changes to PyIngestKit are documented here.
   - `idempotent=True` re-applies an earlier version after another one was loaded (A, B, then A) in `REPLACE`, `TRUNCATE_LOAD`, `UPSERT` and `MERGE`. Only a request matching the latest successful load is skipped.
   - Two datasets with identical content are no longer mistaken for one another, and `UPSERT`/`MERGE` requests with different `key_columns` or `update_columns` are no longer treated as duplicates.
   - An unreadable audit table now stops the load with `target.postgres.admission_unavailable` instead of being read as "never loaded".
+- **HTTP acquisition**:
+  - The default client works again: every request made without an injected client failed in 2.2.0. It now honours `SSL_CERT_FILE` and `SSL_CERT_DIR`, and tries each validated address of a host in turn.
+  - `POST` and `PUT` requests are sent once. They used to be sent up to three times after a timeout or a 5xx response.
+  - Credential headers no longer follow a redirect to another origin, and an OAuth token is not renewed for one. A request body is never replayed to another origin.
+  - Redirects 303, and 301 or 302 after a `POST`, continue as a `GET` without a body.
+  - Query parameters such as `client_secret`, `refresh_token`, `key` or `code` no longer reach the persisted provenance, and the default client no longer logs URLs.
+  - A DNS failure on a `.test` or `.example` host is reported instead of being answered with a hard-coded address.
 
 ### Changed
 
 - Loads towards the same PostgreSQL table now run one after the other, whatever their mode.
 - `_pyingest_target_loads` gains a nullable `reconciliation_fingerprint` column, added automatically on the first load. On an existing table, that first load must use the role that owns it.
+- A `POST` or `PUT` source that is safe to repeat can opt in to retries with the metadata `("http_idempotent", "true")`. Otherwise an interrupted write is reported as `RETRYABLE_AFTER_RECONCILIATION`, including after a 5xx response.
+- Persisted HTTP URLs keep only `page`, `page_size`, `per_page`, `limit`, `offset`, `sort`, `order` and `format`. Declare others with `HttpAccessPolicy(persisted_query_parameters=...)`. The `resource_id` of a URL that loses parameters changes.
+- The `http` extra declares `httpcore>=1.0,<2`, which the adapter imports directly.
+- The HTTP guide is rewritten around `HttpSourceConnector`, and its examples run in the test suite.
 
 ## [2.2.0] - 2026-10-25
 
