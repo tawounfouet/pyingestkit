@@ -78,3 +78,24 @@ Chaque étape du cycle d'ingénierie de `PyIngestKit` obéit à un gabarit et un
 2. **Règle Cardinal du *Small Batch* :**
    - Toujours clôturer formellement le lot technique en cours avant d'entamer le lot suivant.
    - Ne jamais mélanger deux chantiers hétérogènes sur la même branche de travail.
+
+---
+
+## 5. Politique de Branches, Merge & Tags Immuables
+
+Le dépôt suit un modèle **Trunk-Based Development léger avec releases par tags immuables** :
+
+1. **Branches permanentes sur `origin` (exactement 2) :**
+   - `main` : branche toujours publiable, protégée par 13 status checks requis (`test (3.11..3.14)`, `v2-architecture-baseline (3.11..3.14)`, `v2-package-baseline`, `postgres-e2e`, `s3-e2e`, `audit`, `stable-release-gate`), `strict: true`, résolution des conversations obligatoire, `allow_force_pushes: false`, `allow_deletions: false`.
+   - `gh-pages` : générée exclusivement par `.github/workflows/docs.yml` (`mike`), jamais éditée manuellement.
+2. **Branches éphémères :**
+   - Préfixes autorisés : `feat/<sujet>`, `fix/<sujet>`, `chore/<sujet>`, `docs/<sujet>`, `release/vX.Y.Z`.
+   - Branches de maintenance (`support/<X.Y>`) créées **uniquement à la demande** si un backport urgent est requis sur une version mineure antérieure.
+   - Suppression automatique sur `origin` après merge (`delete-branch-on-merge` activé).
+3. **Tags de release immuables (`refs/tags/v*`) :**
+   - Protégés par le GitHub Ruleset actif `protect-release-tags` (interdiction de suppression, de mise à jour et de force-push), garantissant l'intégrité de la chaîne de publication PyPI OIDC et des attestations Sigstore.
+4. **Routine locale post-merge :**
+   ```bash
+   git checkout main && git pull --ff-only && git fetch --prune
+   git branch -d <ancienne-branche>
+   ```
