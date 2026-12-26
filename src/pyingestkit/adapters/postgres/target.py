@@ -5,13 +5,14 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import MetaData, Table, create_engine, delete
+from sqlalchemy import MetaData, Table, delete
 from sqlalchemy.engine import Connection, Engine, make_url
 from sqlalchemy.exc import (
     ArgumentError,
@@ -19,6 +20,10 @@ from sqlalchemy.exc import (
     SQLAlchemyError,
 )
 
+from pyingestkit.adapters.postgres._policy import (
+    PostgresConnectionPolicy,
+    create_postgres_engine,
+)
 from pyingestkit.adapters.postgres._schema import PostgresSchemaMapperV2
 from pyingestkit.adapters.postgres._sql import (
     build_check_idempotence_sql,
@@ -29,6 +34,7 @@ from pyingestkit.adapters.postgres._sql import (
     build_record_target_load_sql,
     build_upsert_reconciliation_sql,
     create_temp_staging_table_sql,
+    render_target_audit_ddl_sql,
 )
 from pyingestkit.domain.runtime import (
     Diagnostic,
@@ -80,6 +86,8 @@ class PostgresTargetV2:
         target_id: str,
         dsn: str,
         default_schema: str | None = "public",
+        connection_policy: PostgresConnectionPolicy | None = None,
+        auto_create_schema: bool = True,
     ) -> None:
         if not isinstance(target_id, str) or not target_id.strip():
             raise ValueError("PostgresTargetV2 target_id must be non-blank.")
@@ -89,15 +97,51 @@ class PostgresTargetV2:
             raise ValueError("PostgresTargetV2 dsn must be non-blank.")
         if default_schema is not None:
             _validate_identifier(default_schema, label="schema")
+        if connection_policy is not None and not isinstance(
+            connection_policy, PostgresConnectionPolicy
+        ):
+            raise TypeError("PostgresTargetV2 connection_policy must be PostgresConnectionPolicy.")
+        if not isinstance(auto_create_schema, bool):
+            raise TypeError("PostgresTargetV2 auto_create_schema must be bool.")
 
         self._target_id = target_id.strip()
         self._raw_dsn = dsn
         self._normalized_dsn = _normalize_dsn(dsn)
         self._safe_dsn = _safe_dsn(dsn)
         self._default_schema = default_schema
+        self._connection_policy = connection_policy
+        self._auto_create_schema = auto_create_schema
         self._engine: Engine | None = None
+        self._engine_lock = threading.Lock()
         self._closed = False
         self._schema_mapper = PostgresSchemaMapperV2()
+
+    @property
+    def connection_policy(self) -> PostgresConnectionPolicy | None:
+        return self._connection_policy
+
+    @property
+    def auto_create_schema(self) -> bool:
+        return self._auto_create_schema
+
+    @staticmethod
+    def render_ddl_sql(schema: str | None = "public") -> str:
+        """Render idempotent DDL for the target audit table without executing it."""
+        if schema is not None:
+            _validate_identifier(schema, label="schema")
+        return render_target_audit_ddl_sql(schema)
+
+    def ensure_schema(self, schema: str | None = None) -> None:
+        """Explicitly provision or upgrade _pyingest_target_loads (for DBA/migration roles)."""
+        if self._closed:
+            raise RuntimeError("PostgreSQL target is closed.")
+        effective_schema = self._default_schema if schema is None else schema
+        if effective_schema is not None:
+            _validate_identifier(effective_schema, label="schema")
+        engine = self._engine_for_load()
+        if engine.dialect.name != "postgresql":
+            raise _PostgresConfigurationError("PostgresTargetV2 requires a PostgreSQL dialect.")
+        self._ensure_metadata_table(engine, effective_schema, allow_ddl=True)
 
     @property
     def descriptor(self) -> TargetDescriptorV2:
@@ -162,7 +206,7 @@ class PostgresTargetV2:
                 raise _PostgresConfigurationError("PostgresTargetV2 requires a PostgreSQL dialect.")
             # The audit DDL commits on its own: kept inside the load transaction, its locks
             # deadlock concurrent loads, even towards different tables.
-            self._ensure_metadata_table(engine, schema)
+            self._ensure_metadata_table(engine, schema, allow_ddl=self._auto_create_schema)
             with self._load_transaction(engine) as connection:
                 # Admission, write and audit record share one transaction, serialized per
                 # destination, so that concurrent identical requests are written once.
@@ -271,28 +315,31 @@ class PostgresTargetV2:
         )
 
     def close(self) -> None:
-        if self._closed:
-            return
-        if self._engine is not None:
-            self._engine.dispose()
-        self._closed = True
+        with self._engine_lock:
+            if self._closed:
+                return
+            if self._engine is not None:
+                self._engine.dispose()
+            self._closed = True
 
     def _engine_for_load(self) -> Engine:
         if self._engine is not None:
             return self._engine
-        try:
-            self._engine = create_engine(
-                self._normalized_dsn,
-                future=True,
-                pool_pre_ping=True,
-            )
-        except (ModuleNotFoundError, NoSuchModuleError) as exc:
-            raise _PostgresConfigurationError(
-                "PostgresTargetV2 requires the 'postgres' extra."
-            ) from exc
-        except ArgumentError as exc:
-            raise _PostgresConfigurationError("PostgresTargetV2 DSN is invalid.") from exc
-        return self._engine
+        with self._engine_lock:
+            if self._engine is not None:
+                return self._engine
+            try:
+                self._engine = create_postgres_engine(
+                    self._normalized_dsn,
+                    self._connection_policy,
+                )
+            except (ModuleNotFoundError, NoSuchModuleError) as exc:
+                raise _PostgresConfigurationError(
+                    "PostgresTargetV2 requires the 'postgres' extra."
+                ) from exc
+            except ArgumentError as exc:
+                raise _PostgresConfigurationError("PostgresTargetV2 DSN is invalid.") from exc
+            return self._engine
 
     @staticmethod
     def _prepare_mode(
@@ -452,8 +499,14 @@ class PostgresTargetV2:
             (f"pyingestkit.target:{destination}",),
         )
 
-    def _ensure_metadata_table(self, engine: Engine, schema: str | None) -> None:
-        """Create or upgrade the audit table once, in a short transaction of its own."""
+    def _ensure_metadata_table(
+        self,
+        engine: Engine,
+        schema: str | None,
+        *,
+        allow_ddl: bool = True,
+    ) -> None:
+        """Create or verify the audit table once, in a short transaction of its own."""
         try:
             from psycopg import Error as PsycopgError
         except ModuleNotFoundError as exc:
@@ -464,6 +517,11 @@ class PostgresTargetV2:
             with self._load_transaction(engine) as connection:
                 if self._metadata_ready(connection, schema):
                     return
+                if not allow_ddl:
+                    raise _PostgresAdmissionError(
+                        "Target audit table _pyingest_target_loads is missing or outdated "
+                        "while auto_create_schema=False. Run ensure_schema() or `pik db init-schema`."
+                    )
                 connection.exec_driver_sql(
                     "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
                     (f"pyingestkit.target_loads.ddl:{schema or ''}",),

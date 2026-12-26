@@ -92,6 +92,7 @@ class HttpAccessPolicy:
     retry_jitter: bool = True
     max_backoff_seconds: float = 30.0
     persisted_query_parameters: tuple[str, ...] = _DEFAULT_PERSISTED_QUERY_PARAMETERS
+    proxy_url: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.allowed_hosts, tuple):
@@ -174,6 +175,12 @@ class HttpAccessPolicy:
                 )
         if len(self._persisted_query_names) != len(self.persisted_query_parameters):
             raise ValueError("HttpAccessPolicy persisted_query_parameters must be unique.")
+        if self.proxy_url is not None:
+            if not isinstance(self.proxy_url, str) or not self.proxy_url.strip():
+                raise ValueError("HttpAccessPolicy proxy_url must be a non-blank HTTP(S) URL.")
+            parsed_proxy = urlsplit(self.proxy_url.strip())
+            if parsed_proxy.scheme.lower() not in {"http", "https"} or not parsed_proxy.hostname:
+                raise ValueError("HttpAccessPolicy proxy_url must be a valid HTTP(S) URL.")
 
     @property
     def normalized_hosts(self) -> frozenset[str]:
@@ -702,7 +709,10 @@ class HttpSourceConnector:
             return None, False
         from pyingestkit.adapters.http._httpx import HttpxHttpClientV2
 
-        return HttpxHttpClientV2(validator=self._validator), True
+        return HttpxHttpClientV2(
+            validator=self._validator,
+            proxy_url=self._policy.proxy_url,
+        ), True
 
     @staticmethod
     def _close_client(client: HttpClientV2) -> None:

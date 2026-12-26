@@ -165,6 +165,40 @@ def _dedup_index_name(schema: str | None) -> str:
     return f"ix_pyingest_target_loads_{schema or 'public'}_dedup"[:63]
 
 
+def _quote_ident(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def render_target_audit_ddl_sql(schema: str | None = "public") -> str:
+    """Render portable idempotent DDL for _pyingest_target_loads without requiring psycopg."""
+    table_ident = (
+        f"{_quote_ident(schema)}.{_quote_ident('_pyingest_target_loads')}"
+        if schema is not None
+        else _quote_ident("_pyingest_target_loads")
+    )
+    index_ident = _quote_ident(_dedup_index_name(schema))
+    return (
+        f"CREATE TABLE IF NOT EXISTS {table_ident} (\n"
+        "    load_id VARCHAR(36) PRIMARY KEY,\n"
+        "    target_id VARCHAR(128) NOT NULL,\n"
+        "    destination VARCHAR(256) NOT NULL,\n"
+        "    dataset_id VARCHAR(128) NOT NULL,\n"
+        "    dataset_version_id VARCHAR(128) NOT NULL,\n"
+        "    ingestion_run_id VARCHAR(36) NOT NULL,\n"
+        "    mode VARCHAR(32) NOT NULL,\n"
+        "    rows_loaded INTEGER NOT NULL,\n"
+        "    status VARCHAR(32) NOT NULL,\n"
+        "    started_at TIMESTAMPTZ NOT NULL,\n"
+        "    completed_at TIMESTAMPTZ NOT NULL,\n"
+        "    reconciliation_fingerprint VARCHAR(64)\n"
+        ");\n"
+        f"ALTER TABLE {table_ident} "
+        "ADD COLUMN IF NOT EXISTS reconciliation_fingerprint VARCHAR(64);\n"
+        f"CREATE INDEX IF NOT EXISTS {index_ident} ON {table_ident} "
+        "(target_id, destination, dataset_version_id, mode);"
+    )
+
+
 def build_metadata_ready_sql(schema: str | None = "public") -> Any:
     """Check, without taking any DDL lock, that the audit table is complete."""
     if sql is None:

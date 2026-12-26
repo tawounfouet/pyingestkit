@@ -6,7 +6,7 @@ import hashlib
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from datetime import datetime
-from typing import cast
+from typing import Any, cast
 
 from sqlalchemy import (
     BigInteger,
@@ -18,14 +18,19 @@ from sqlalchemy import (
     String,
     Table,
     Text,
-    create_engine,
     select,
     update,
 )
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
+from sqlalchemy.dialects.postgresql.base import PGDialect
 from sqlalchemy.engine import Connection, Engine, make_url
 from sqlalchemy.exc import ArgumentError, NoSuchModuleError, SQLAlchemyError
+from sqlalchemy.schema import CreateIndex, CreateTable
 
+from pyingestkit.adapters.postgres._policy import (
+    PostgresConnectionPolicy,
+    create_postgres_engine,
+)
 from pyingestkit.domain.datasets import DatasetVersionReference
 from pyingestkit.domain.governance import (
     PublicationIntent,
@@ -109,25 +114,72 @@ _REPLAY_LINEAGE = Table(
 class PostgresPublicationLedger(PublicationLedger, ReplayLineageLedger):
     """Durable PostgreSQL implementation of the frozen LOT-23 ledger port."""
 
-    def __init__(self, dsn: str) -> None:
+    def __init__(
+        self,
+        dsn: str,
+        *,
+        connection_policy: PostgresConnectionPolicy | None = None,
+        auto_create_schema: bool = True,
+    ) -> None:
         if not isinstance(dsn, str) or not dsn.strip():
             raise ValueError("PostgresPublicationLedger requires a non-empty DSN.")
+        if connection_policy is not None and not isinstance(
+            connection_policy, PostgresConnectionPolicy
+        ):
+            raise TypeError(
+                "PostgresPublicationLedger connection_policy must be PostgresConnectionPolicy."
+            )
+        if not isinstance(auto_create_schema, bool):
+            raise TypeError("PostgresPublicationLedger auto_create_schema must be bool.")
         self._raw_dsn = dsn
         self._normalized_dsn = _normalize_dsn(dsn)
         self._safe_dsn = _safe_dsn(dsn)
+        self._connection_policy = connection_policy
+        self._auto_create_schema = auto_create_schema
         self._closed = False
         try:
-            self._engine = create_engine(
+            self._engine = create_postgres_engine(
                 self._normalized_dsn,
-                future=True,
-                pool_pre_ping=True,
+                self._connection_policy,
             )
         except (ModuleNotFoundError, NoSuchModuleError) as exc:
             raise RuntimeError("PostgresPublicationLedger requires the 'postgres' extra.") from exc
+        if self._auto_create_schema:
+            try:
+                self.ensure_schema()
+            except RuntimeError:
+                self._engine.dispose()
+                raise
+
+    @property
+    def connection_policy(self) -> PostgresConnectionPolicy | None:
+        return self._connection_policy
+
+    @property
+    def auto_create_schema(self) -> bool:
+        return self._auto_create_schema
+
+    @staticmethod
+    def render_ddl_sql() -> str:
+        """Render idempotent PostgreSQL DDL for all lifecycle ledger tables."""
+        dialect: Any = cast(Any, PGDialect)()
+        statements: list[str] = []
+        for table in _METADATA.sorted_tables:
+            ddl = str(CreateTable(table, if_not_exists=True).compile(dialect=dialect)).strip()
+            statements.append(f"{ddl};")
+            for index in sorted(table.indexes, key=lambda idx: idx.name or ""):
+                idx_ddl = str(
+                    CreateIndex(index, if_not_exists=True).compile(dialect=dialect)
+                ).strip()
+                statements.append(f"{idx_ddl};")
+        return "\n\n".join(statements)
+
+    def ensure_schema(self) -> None:
+        """Explicitly create lifecycle ledger tables (for DBA or migration roles)."""
+        self._ensure_open()
         try:
             _METADATA.create_all(self._engine)
         except (ModuleNotFoundError, SQLAlchemyError) as exc:
-            self._engine.dispose()
             raise RuntimeError(
                 f"Unable to initialize lifecycle ledger at {self._safe_dsn}."
             ) from exc
