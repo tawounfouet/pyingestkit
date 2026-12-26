@@ -4,6 +4,8 @@ All notable changes to PyIngestKit are documented here.
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-25
+
 ### Fixed
 
 - **PostgreSQL target concurrency and idempotence**:

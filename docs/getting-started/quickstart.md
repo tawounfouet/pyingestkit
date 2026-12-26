@@ -14,7 +14,7 @@ It intentionally does not use the historical V1 Job/Pipeline/Step operator flow.
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install "pyingestkit==2.2.0"
+python -m pip install "pyingestkit==2.2.1"
 ```
 
 ## 2. Create a small source file
@@ -82,7 +82,7 @@ python ingest.py
 
 The program prints `succeeded` and the identifier of the dataset version. `FileAccessPolicy` lists the folders the connector may read: a file outside them is refused.
 
-The runtime acquires the local file, preserves durable RAW evidence, decodes the CSV and creates the governed V2 ingestion result through the same stable runtime entry point qualified for 2.2.0.
+The runtime acquires the local file, preserves durable RAW evidence, decodes the CSV and creates the governed V2 ingestion result through the same stable runtime entry point qualified for 2.2.1.
 
 ## 5. Understand the lifecycle
 
@@ -114,10 +114,10 @@ Publication and target materialization are explicit operations. Replay starts fr
 The base installation remains provider-neutral. Qualified optional provider families include:
 
 ```bash
-python -m pip install "pyingestkit[http]==2.2.0"
-python -m pip install "pyingestkit[postgres]==2.2.0"
-python -m pip install "pyingestkit[s3]==2.2.0"
-python -m pip install "pyingestkit[cli]==2.2.0"
+python -m pip install "pyingestkit[http]==2.2.1"
+python -m pip install "pyingestkit[postgres]==2.2.1"
+python -m pip install "pyingestkit[s3]==2.2.1"
+python -m pip install "pyingestkit[cli]==2.2.1"
 ```
 
 The `excel` and `parquet` extras only serve the historical V1 parsers. There is no V2 decoder for these formats yet.
@@ -127,5 +127,5 @@ See the [2.x provider compatibility matrix](../reference/provider-compatibility-
 ## Next steps
 
 - Read the [architecture overview](../architecture/overview.md).
-- Review the [2.2.0 release notes](../releases/v2.2.0.md).
+- Review the [2.2.1 release notes](../releases/v2.2.1.md).
 - If you operate a V1 application, follow the [V1 → V2 migration guide](../guides/migrate-v1-to-v2.md).

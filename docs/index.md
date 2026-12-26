@@ -14,7 +14,7 @@
 PyIngestKit is a focused framework for acquiring external data, preserving durable RAW evidence, decoding and validating it, creating immutable dataset versions, and publishing or materializing them explicitly.
 
 !!! success "Stable release"
-    The current stable release is **PyIngestKit 2.2.0 / LOT-37**. It consolidates the production-grade capabilities (CLI `pik`, PostgreSQL staging UPSERT/MERGE, anti-SSRF HTTP & OAuth 2.0, strict replay traceability, OIDC supply-chain publishing) while preserving the exact 2.0 root, `IngestionRuntime.run(...)`, provider Protocols and 2.1 governance contracts.
+    The current stable release is **PyIngestKit 2.2.1 / LOT-37**. It consolidates the production-grade capabilities (CLI `pik`, PostgreSQL staging UPSERT/MERGE, anti-SSRF HTTP & OAuth 2.0, strict replay traceability, OIDC supply-chain publishing) while preserving the exact 2.0 root, `IngestionRuntime.run(...)`, provider Protocols and 2.1 governance contracts.
 
 !!! info "2.x governance & production"
     Publication/lifecycle governance is additive under qualified namespaces: durable Memory/PostgreSQL ledgers, filesystem/S3 CAS, retention/holds, guarded GC, rollback, crash/restart reconciliation, transactional PostgreSQL staging and hardened HTTP acquisition.
@@ -58,7 +58,7 @@ It is intentionally not a scheduler, distributed worker platform, generic DAG en
 - explicit V1 → V2 semantic migration rather than compatibility aliases;
 - additive 2.1 lifecycle governance with durable ledgers, CAS publication, retention/holds, guarded GC and rollback.
 
-See the [2.2 release notes](releases/v2.2.0.md), [provider compatibility matrix](reference/provider-compatibility-v2.md) and [stable qualification](releases/v2.1.0-qualification.md).
+See the [2.2 release notes](releases/v2.2.1.md), [provider compatibility matrix](reference/provider-compatibility-v2.md) and [stable qualification](releases/v2.1.0-qualification.md).
 
 ## Start here
 
@@ -77,6 +77,7 @@ Use the [V1 → V2 migration guide](guides/migrate-v1-to-v2.md) to inventory V1 
 
 ### Qualification and release evidence
 
+- [PyIngestKit 2.2.1 release notes](releases/v2.2.1.md)
 - [PyIngestKit 2.1.0 release notes](releases/v2.1.0.md)
 - [2.1 stable qualification](releases/v2.1.0-qualification.md)
 - [2.1 auditable qualification evidence](releases/v2.1.0-evidence.md)
@@ -116,6 +117,5 @@ Within the current documentation tree, V1 material is grouped under **Historical
 The online documentation is versioned with **Mike**:
 
 - `latest` follows the maintained **2.x** documentation;
-- `2.1` is the current maintained PyIngestKit 2.x documentation line;
-- `2.0` preserves the prior stable 2.0 documentation line;
+- `2.0` holds the maintained documentation of every 2.x release, and is what `latest` points to;
 - `1.0` preserves the historical V1 stable documentation line.

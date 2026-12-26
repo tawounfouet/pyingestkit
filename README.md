@@ -144,7 +144,7 @@ pik doctor --json
 - 📖 **Official Documentation :** [https://tawounfouet.github.io/pyingestkit/](https://tawounfouet.github.io/pyingestkit/)
 - 🏛️ **Architecture & RFC-001 :** [RFC-001 Publication & Lifecycle Governance](docs/rfc/RFC-001-publication-lifecycle-governance.md)
 - 🚀 **Migration Guide (V1 → V2) :** [Migration Guide](docs/guides/migrate-v1-to-v2.md)
-- 📝 **Changelog & Releases :** [Release Notes](docs/releases/v2.2.0.md)
+- 📝 **Changelog & Releases :** [Release Notes](docs/releases/v2.2.1.md)
 
 ---
 
