@@ -9,6 +9,16 @@ updates:
       - "dependencies"
     commit-message:
       prefix: "deps"
+    groups:
+      docs-toolchain:
+        patterns:
+          - "mkdocs*"
+          - "mike"
+          - "pymdown-extensions"
+    ignore:
+      # Pinned <12.2 for mkdocs-material compatibility (Docs/build fails on 12.2+).
+      - dependency-name: "pymdown-extensions"
+        versions: [">=12.2"]
 
   - package-ecosystem: "pip"
     directory: "/examples/plugin_package"
@@ -29,3 +39,7 @@ updates:
       - "dependencies"
     commit-message:
       prefix: "ci"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
