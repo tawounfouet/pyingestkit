@@ -3,9 +3,13 @@
 from pyingestkit.adapters.formats import (
     CsvDecoder,
     CsvDecoderConfig,
+    ExcelDecoder,
+    ExcelDecoderConfig,
     JsonDecoder,
     JsonDecoderConfig,
     JsonMode,
+    ParquetDecoder,
+    ParquetDecoderConfig,
 )
 from pyingestkit.application.decoders import DecoderRegistry
 from pyingestkit.domain.decoding import (
@@ -47,9 +51,13 @@ __all__ = [
     "DecoderRegistry",
     "EncodingErrorMode",
     "EncodingPolicy",
+    "ExcelDecoder",
+    "ExcelDecoderConfig",
     "JsonDecoder",
     "JsonDecoderConfig",
     "JsonMode",
+    "ParquetDecoder",
+    "ParquetDecoderConfig",
     "SchemaEvidence",
     "SchemaFieldEvidence",
 ]
