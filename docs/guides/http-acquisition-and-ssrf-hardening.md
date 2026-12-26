@@ -220,3 +220,42 @@ Deux URL qui ne diffèrent que par un paramètre retiré ont le même `resource_
 Un nom qui évoque un secret, comme `token` ou `client_secret`, est refusé dans cette liste.
 
 Le client par défaut n'écrit pas les URL dans les journaux. Si vous fournissez votre propre `httpx.Client`, HTTPX journalise chaque URL complète au niveau `INFO`.
+
+---
+
+## 8. Pagination HTTP Bornée, Proxy d'Entreprise & OAuth Fail-Safe
+
+### Pagination composable (`PaginatedHttpSourceConnector`)
+
+Pour collecter des APIs paginées (RFC 8288 `Link: rel="next"`, curseur JSON `JsonCursorPagination`, ou `OffsetLimitPagination`) tout en héritant de toute la protection anti-SSRF, OAuth et retry de `HttpSourceConnector` :
+
+```python
+from pyingestkit.adapters.http import (
+    HttpAccessPolicy,
+    HttpPaginationPolicy,
+    HttpSourceConnector,
+    LinkHeaderPagination,
+    PaginatedHttpSourceConnector,
+)
+
+paginated_connector = PaginatedHttpSourceConnector(
+    connector=HttpSourceConnector(
+        policy=HttpAccessPolicy(
+            allowed_hosts=("api.partner.example",),
+            proxy_url="https://proxy.corp.example:3128",
+        ),
+    ),
+    strategy=LinkHeaderPagination(),
+    pagination_policy=HttpPaginationPolicy(
+        max_pages=50,
+        max_total_bytes=64 * 1024 * 1024,
+        fail_on_truncation=True,
+    ),
+)
+
+result = paginated_connector.acquire(request)
+```
+
+- **Détection de cycle** : si une URL de page est renvoyée deux fois, l'acquisition s'arrête avec `acquisition.http.pagination_cycle`.
+- **Zéro troncature silencieuse** : si `max_pages` est atteint alors qu'une page suivante existe (`fail_on_truncation=True`), l'acquisition échoue avec `acquisition.http.pagination_limit_exceeded`.
+- **OAuth initial fail-safe** : toute erreur lors de l'obtention initiale du jeton OAuth (`OAuthError`, timeout, SSRF, réponse trop volumineuse) est traduite en `AcquisitionResult(status=FAILED)` avec `OutcomeUncertainty.KNOWN` et fermeture garantie du transport HTTP.

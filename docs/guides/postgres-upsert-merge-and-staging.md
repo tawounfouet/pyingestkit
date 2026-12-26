@@ -174,3 +174,40 @@ Lorsque `idempotent=True` est spécifié dans `TargetLoadRequestV2` :
    CREATE UNIQUE INDEX IF NOT EXISTS ux_users_user_id ON public.users (user_id);
    ```
 2. **Maintenance des Tables Temporaires :** Les tables de staging utilisent `ON COMMIT DROP`, ce qui évite toute fragmentation de l'espace disque et dispense d'un appel ultérieur à `VACUUM`.
+
+---
+
+## 6. Durcissement Production : Pools, Timeouts & Séparation DDL
+
+Pour un déploiement en production avec un rôle applicatif à moindre privilège (sans droits `CREATE TABLE` / `ALTER TABLE`) :
+
+1. **Provisionnez la DDL une seule fois** via un rôle DBA / job de migration :
+   ```bash
+   export PIK_POSTGRES_DSN="postgresql://dba_user:secret@db.internal:5432/warehouse"
+   pik db render-ddl --component target --schema public
+   pik db init-schema --component target --schema public
+   ```
+2. **Bornez les pools et timeouts SQL** via `PostgresConnectionPolicy` et désactivez la DDL automatique (`auto_create_schema=False`) :
+   ```python
+   from pyingestkit.adapters.postgres import PostgresConnectionPolicy, PostgresTargetV2
+
+   policy = PostgresConnectionPolicy(
+       pool_size=5,
+       max_overflow=10,
+       pool_timeout_seconds=30.0,
+       connect_timeout_seconds=10,
+       statement_timeout_ms=60_000,
+       lock_timeout_ms=10_000,
+       application_name="pyingestkit-prod",
+   )
+
+   target = PostgresTargetV2(
+       target_id="dw.postgres.primary",
+       dsn=app_dsn,
+       default_schema="public",
+       connection_policy=policy,
+       auto_create_schema=False,
+   )
+   ```
+
+Si la table technique `_pyingest_target_loads` est absente ou incomplète avec `auto_create_schema=False`, `load()` échoue explicitement (`target.postgres.admission_unavailable`) sans jamais tenter de DDL. Voir aussi le guide [Observability & Production Operations](observability-and-production-ops.md).

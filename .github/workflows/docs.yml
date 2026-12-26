@@ -43,8 +43,11 @@ jobs:
         run: mkdocs build --strict
       - name: Publish versioned documentation
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
         run: |
+          set -euo pipefail
+          DOCS_MINOR="$(python -c 'import sys; sys.path.insert(0, "src"); from pyingestkit._version import __version__; parts = __version__.split("."); print(f"{parts[0]}.{parts[1]}")')"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          mike deploy --push --update-aliases 2.0 latest
+          mike deploy --push --update-aliases "$DOCS_MINOR" latest
           mike set-default --push latest

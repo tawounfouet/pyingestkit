@@ -1,12 +1,10 @@
 # Installation
 
-PyIngestKit 2.2 requires Python 3.11 or newer. The stable release is qualified on Python **3.11, 3.12, 3.13 and 3.14**.
+PyIngestKit 2.x requires Python 3.11 or newer and is qualified on Python **3.11, 3.12, 3.13 and 3.14**.
 
-## Install PyIngestKit 2.2
+## Install PyIngestKit
 
-The canonical stable release is **2.2.1**.
-
-If PyIngestKit is available from your configured Python package index:
+The current stable release is **2.2.1**.
 
 ```bash
 python3.12 -m venv .venv
@@ -15,7 +13,7 @@ python -m pip install --upgrade pip
 python -m pip install "pyingestkit==2.2.1"
 ```
 
-The GitHub release also publishes the qualified wheel and source distribution with SHA-256 checksums. You can install the downloaded wheel directly:
+You can also install a downloaded release wheel directly with SHA-256 verification from GitHub Releases:
 
 ```bash
 python -m pip install ./pyingestkit-2.2.1-py3-none-any.whl
@@ -23,22 +21,27 @@ python -m pip install ./pyingestkit-2.2.1-py3-none-any.whl
 
 See the [PyIngestKit 2.2.1 release notes](../releases/v2.2.1.md).
 
-## Optional providers
+## Optional extras
 
-The base 2.x installation is provider-neutral. Install only the provider families required by your application:
+The base installation stays lightweight and provider-neutral (`pydantic`, `PyYAML`, `python-dotenv`). Install only the optional extras your deployment needs:
+
+| Extra | Capabilities | Dependencies Installed |
+| :--- | :--- | :--- |
+| `pyingestkit` *(base)* | V2 runtime, Filesystem, Memory ledger, CSV & JSON(L) decoders, stdlib observability | `pydantic`, `PyYAML`, `python-dotenv` |
+| `pyingestkit[cli]` | `pik` CLI (`doctor`, `replay`, `governance`, `db`) | `typer`, `rich`, `SQLAlchemy` |
+| `pyingestkit[http]` | Hardened HTTP(S) acquisition, SSRF protection, OAuth 2.0, pagination | `httpx`, `httpcore` |
+| `pyingestkit[postgres]` | PostgreSQL `UPSERT`/`MERGE` targets, `PostgresPublicationLedger` | `SQLAlchemy`, `psycopg[binary]` |
+| `pyingestkit[s3]` | S3-compatible artifact/version stores, CAS publisher, GC, multipart | `boto3` |
+| `pyingestkit[parquet]` | V2 `ParquetDecoder` (row-group bounded) and V1 `ParquetParser` | `pyarrow` |
+| `pyingestkit[excel]` | V2 `ExcelDecoder` (read-only `.xlsx`) and V1 `ExcelParser` | `openpyxl` |
+| `pyingestkit[observability]` | Optional `OpenTelemetryObserver` metrics bridge | `opentelemetry-api` |
 
 ```bash
-python -m pip install "pyingestkit[http]==2.2.1"
-python -m pip install "pyingestkit[postgres]==2.2.1"
-python -m pip install "pyingestkit[s3]==2.2.1"
-python -m pip install "pyingestkit[cli]==2.2.1"
+python -m pip install "pyingestkit[http,postgres,s3,cli]"
+python -m pip install "pyingestkit[parquet,excel,observability]"
 ```
 
-The `cli` extra is required by the `pik` command. The `excel` and `parquet` extras only serve the historical V1 parsers: there is no V2 decoder for these formats yet.
-
-The base package installs pydantic, PyYAML and python-dotenv. It does not require httpx, SQLAlchemy, psycopg, boto3, OpenPyXL, PyArrow, Typer, Rich or PyTransformKit.
-
-For the qualified support boundaries, see the [2.x provider compatibility matrix](../reference/provider-compatibility-v2.md).
+For qualified provider boundaries, see the [Provider Compatibility Matrix](../reference/provider-compatibility-v2.md).
 
 ## Install from a checkout
 
@@ -50,36 +53,29 @@ cd pyingestkit
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -e ".[dev,cli,http,postgres,s3,excel,parquet]"
+python -m pip install -e ".[dev,cli,http,postgres,s3,excel,parquet,observability]"
 ```
 
 ## Verify the installation
-
-Verify the stable package version and V2 root imports:
 
 ```bash
 python -c "import pyingestkit; print(pyingestkit.__version__)"
 python -c "from pyingestkit import IngestionDefinition, IngestionRuntime, Source; print('PyIngestKit V2 API OK')"
 ```
 
-The expected stable version is:
+If you installed `[cli]`, run the built-in environment self-check:
 
-```text
-2.2.1
+```bash
+pik doctor
 ```
 
 ## Documentation contributors
 
-Documentation tooling is repository tooling rather than a runtime package requirement.
+Documentation tooling is repository tooling rather than a runtime package requirement:
 
 ```bash
 python -m pip install -r docs/requirements.txt
 make docs-build
-```
-
-For live preview:
-
-```bash
 make docs-serve
 ```
 
@@ -87,4 +83,4 @@ Continue with the [2.x Quickstart](quickstart.md).
 
 ## Existing V1 applications
 
-Do not treat 2.x as an alias-compatible V1 upgrade. Applications still depending on `Job`, `Pipeline`, `Step`, `Runner` or the V1 operator CLI should review the [V1 → V2 migration guide](../guides/migrate-v1-to-v2.md) before upgrading.
+Do not treat 2.x as an alias-compatible V1 upgrade. Applications still depending on `Job`, `Pipeline`, `Step`, `Runner` or the V1 operator CLI should review the [V1 to V2 migration guide](../guides/migrate-v1-to-v2.md) before upgrading.

@@ -27,5 +27,5 @@ def test_http_guide_examples_run_in_order(monkeypatch: pytest.MonkeyPatch) -> No
     for number, block in enumerate(blocks, start=1):
         exec(compile(block, f"{_GUIDE.name} block {number}", "exec"), namespace)
 
-    assert len(blocks) == 8
+    assert len(blocks) == 9
     assert namespace["result"].status is AcquisitionStatus.SUCCEEDED  # type: ignore[attr-defined]
