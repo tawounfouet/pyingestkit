@@ -22,7 +22,6 @@ from pyingestkit.cli.common import (
 from pyingestkit.cli.console import console
 from pyingestkit.config import LogOutputFormat
 from pyingestkit.logging import configure_logging
-from pyingestkit.runtime.runner import Runner
 
 
 def run_command(
@@ -114,6 +113,8 @@ def run_command(
     if params_json is not None:
         parameters.update(parse_params_json(params_json))
     parameters.update(parse_param_assignments(param))
+
+    from pyingestkit.runtime.runner import Runner
 
     metadata_store = metadata_store_or_exit(project_config, workspace=effective_workspace)
     artifact_store = artifact_store_or_exit(project_config, workspace=effective_workspace)

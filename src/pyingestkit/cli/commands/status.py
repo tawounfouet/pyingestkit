@@ -16,7 +16,6 @@ from pyingestkit.cli.common import (
 )
 from pyingestkit.cli.console import console
 from pyingestkit.core.exceptions import StorageError
-from pyingestkit.metadata import DiffMetadataCapability
 
 
 def status_command(
@@ -72,6 +71,8 @@ def status_command(
     artifacts = store.list_artifacts(run.run_id)
     validations = store.list_validations(run.run_id)
     events = store.list_events(run.run_id)
+    from pyingestkit.metadata import DiffMetadataCapability
+
     diffs = (
         store.list_dataset_diffs(run.run_id) if isinstance(store, DiffMetadataCapability) else ()
     )

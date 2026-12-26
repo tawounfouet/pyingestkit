@@ -68,6 +68,7 @@ postgres = ["SQLAlchemy>=2.0,<3", "psycopg[binary]>=3.2,<4"]
 s3 = ["boto3>=1.35,<2"]
 excel = ["openpyxl>=3.1,<4"]
 parquet = ["pyarrow>=16,<28"]
+observability = ["opentelemetry-api>=1.25,<2"]
 
 [project.scripts]
 pik = "pyingestkit.cli.bootstrap:main"

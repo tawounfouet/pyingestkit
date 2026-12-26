@@ -7,6 +7,7 @@ import os
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import BinaryIO
 from urllib.parse import unquote, urlsplit
 from urllib.request import url2pathname
 from uuid import uuid4
@@ -75,6 +76,15 @@ class FileArtifactStore:
     @property
     def root(self) -> Path:
         return self._root
+
+    def open_stream(self, reference: ArtifactReference) -> BinaryIO:
+        """Open a durable in-root artifact for chunked binary streaming."""
+        if not isinstance(reference, ArtifactReference):
+            raise TypeError("FileArtifactStore.open_stream expects ArtifactReference.")
+        path = self._path_from_reference(reference)
+        if not path.is_file() or path.is_symlink():
+            raise FileNotFoundError("ArtifactReference does not resolve to a regular stored file.")
+        return path.open("rb")
 
     def put(self, request: PutArtifactRequest) -> PutArtifactResult:
         if not isinstance(request, PutArtifactRequest):

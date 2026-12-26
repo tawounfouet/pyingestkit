@@ -7,7 +7,9 @@ import typer
 from pyingestkit import __version__
 from pyingestkit.cli.commands import (
     config_command,
+    db_app,
     doctor_command,
+    governance_app,
     inspect_command,
     jobs_command,
     published_command,
@@ -66,6 +68,8 @@ app.command("versions", help="List immutable versions of a logical dataset.")(ve
 app.command("published", help="Inspect the currently published dataset version.")(published_command)
 app.command("replay", help="Replay a historical run from captured RAW artifacts.")(replay_command)
 app.command("doctor", help="Inspect local environment and optional extras.")(doctor_command)
+app.add_typer(governance_app, name="governance")
+app.add_typer(db_app, name="db")
 
 
 @app.command("help")

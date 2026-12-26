@@ -253,3 +253,114 @@ def test_http_connector_auto_refreshes_token_on_401() -> None:
     assert result.content == b"id,val\n1,success\n"
     # Should have called: token endpoint (1), API (401), token endpoint (2), API (200)
     assert api_calls == 2
+
+
+def test_oauth_provider_rejects_invalid_token_urls_and_bounds() -> None:
+    with pytest.raises(ValueError, match="valid absolute"):
+        ClientCredentialsOAuthProvider("ftp://auth.example.test/token", "id", "secret")
+    with pytest.raises(ValueError, match="embed credentials"):
+        ClientCredentialsOAuthProvider("https://user:pass@auth.example.test/token", "id", "secret")
+    with pytest.raises(ValueError, match="HTTPS"):
+        ClientCredentialsOAuthProvider(
+            "http://auth.example.test/token", "id", "secret", allow_http=False
+        )
+    with pytest.raises(ValueError, match="timeout_seconds"):
+        ClientCredentialsOAuthProvider(
+            "https://auth.example.test/token", "id", "secret", timeout_seconds=0
+        )
+    with pytest.raises(ValueError, match="max_bytes"):
+        RefreshTokenOAuthProvider("https://auth.example.test/token", "id", "refresh", max_bytes=0)
+
+
+def test_http_connector_translates_initial_oauth_failures_and_closes_owned_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from pyingestkit.adapters.http._ssrf import SsrfSecurityError
+    from pyingestkit.adapters.http.transport import (
+        HttpResponseTooLargeErrorV2,
+        HttpTimeoutErrorV2,
+        HttpTransportErrorV2,
+    )
+    from pyingestkit.domain.runtime import FailureCategory, OutcomeUncertainty
+
+    cases: list[tuple[Exception | HttpResponseV2, str, FailureCategory]] = [
+        (
+            HttpResponseV2(503, "https://auth.example.test/token", (), b"down"),
+            "acquisition.http.oauth_failed",
+            FailureCategory.AUTHENTICATION,
+        ),
+        (HttpTimeoutErrorV2("timeout"), "acquisition.http.oauth_timeout", FailureCategory.TIMEOUT),
+        (
+            HttpTransportErrorV2("conn reset"),
+            "acquisition.http.oauth_transport",
+            FailureCategory.EXTERNAL_PROVIDER,
+        ),
+        (
+            HttpResponseTooLargeErrorV2("too big"),
+            "acquisition.http.oauth_response_too_large",
+            FailureCategory.RESOURCE_EXHAUSTED,
+        ),
+        (
+            SsrfSecurityError("blocked ip"),
+            "acquisition.http.oauth_ssrf_blocked",
+            FailureCategory.AUTHORIZATION,
+        ),
+    ]
+
+    for outcome, expected_code, expected_category in cases:
+        closed = False
+
+        def _make_client(
+            expected_outcome: Exception | HttpResponseV2 = outcome,
+        ) -> tuple[_OwnedFailingClient, bool]:
+            return _OwnedFailingClient(expected_outcome), True
+
+        class _OwnedFailingClient:
+            def __init__(self, expected_outcome: Exception | HttpResponseV2) -> None:
+                self._outcome = expected_outcome
+
+            def send(self, request: HttpRequestV2) -> HttpResponseV2:
+                if isinstance(self._outcome, Exception):
+                    raise self._outcome
+                return self._outcome
+
+            def close(self) -> None:
+                nonlocal closed
+                closed = True
+
+        provider = ClientCredentialsOAuthProvider(
+            token_url="https://auth.example.test/token",
+            client_id="client",
+            client_secret="super-secret-value",
+        )
+        connector = HttpSourceConnector(
+            policy=HttpAccessPolicy(allowed_hosts=("api.example.test",)),
+            oauth_manager=OAuthTokenManager(provider=provider),
+        )
+        monkeypatch.setattr(connector, "_client_for_acquisition", _make_client)
+
+        result = connector.acquire(_request("https://api.example.test/data.csv"))
+        assert result.status is AcquisitionStatus.FAILED
+        assert result.failure is not None
+        assert result.failure.error_code == expected_code
+        assert result.failure.category is expected_category
+        assert result.failure.uncertainty is OutcomeUncertainty.KNOWN
+        assert "super-secret-value" not in result.failure.message_summary
+        assert closed is True
+
+
+def test_http_connector_rejects_http_oauth_token_url_when_allow_http_false() -> None:
+    provider = ClientCredentialsOAuthProvider(
+        token_url="http://auth.example.test/token",
+        client_id="client",
+        client_secret="secret",
+    )
+    connector = HttpSourceConnector(
+        policy=HttpAccessPolicy(allowed_hosts=("api.example.test",), allow_http=False),
+        client=_MockClient(lambda req: HttpResponseV2(200, req.url, (), b"ok")),
+        oauth_manager=OAuthTokenManager(provider=provider),
+    )
+    result = connector.acquire(_request("https://api.example.test/data.csv"))
+    assert result.status is AcquisitionStatus.FAILED
+    assert result.failure is not None
+    assert result.failure.error_code == "acquisition.http.credential_resolution_failed"

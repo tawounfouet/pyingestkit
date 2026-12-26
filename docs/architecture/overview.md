@@ -1,110 +1,78 @@
-# Architecture overview
+# Architecture Overview
 
-PyIngestKit 2.0 is a focused ingestion framework. It owns **how to ingest**; an external orchestrator owns **when to run**.
+PyIngestKit 2.x is a focused hexagonal batch ingestion framework. It owns **how to ingest safely**; an external orchestrator owns **when to run**.
 
 ```text
-External orchestrator
-        │
-        │ invokes
-        ▼
+External orchestrator (Airflow / Dagster / Prefect / cron)
+        |
+        v
 IngestionDefinition
-        │
-        ▼
- IngestionRuntime.run(...)
-        │
-        ├── SourceConnector
-        │      │
-        │      ▼
-        │   acquisition
-        │      │
-        │      ▼
-        │   immutable RAW
-        │   ArtifactReference
-        │
-        ├── Decoder
-        │      │
-        │      ▼
-        │   validation /
-        │   quality evidence
-        │
-        ├── DatasetVersionStore
-        │      │
-        │      ▼
-        │   immutable
-        │   DatasetVersion
-        │
-        └── explicit downstream actions
-               ├── DatasetPublisher
-               ├── DatasetTargetV2
-               └── strict replay / verification
+        |
+        v
+IngestionRuntime.run(...)  ----->  RuntimeObserver (fail-safe events / JSON logs / OTel)
+        |
+        +-- SourceConnector (Filesystem / HTTP + SSRF + OAuth / Paginated HTTP)
+        |      -> immutable RAW ArtifactReference (Filesystem / S3 + multipart)
+        |
+        +-- Decoder (CSV / JSON(L) / Parquet / Excel + StreamingDecoder batches)
+        |      -> validation & quality evidence
+        |
+        +-- DatasetVersionStore (Filesystem / S3)
+        |      -> content-addressed immutable DatasetVersion
+        |
+        +-- Explicit downstream actions
+               |-- ConditionalDatasetPublisher + PublicationLedger (CAS / RFC-001)
+               |-- DatasetTargetV2 (PostgreSQL COPY staging / UPSERT / MERGE)
+               |-- StrictReplaySession (historical RAW reconstruction)
+               +-- RetentionPlanner + Guarded GC + GovernedRollbackService
 ```
 
-## Core boundaries
+## Core boundaries & hexagonal isolation
 
-The stable provider boundary is expressed through framework-owned Protocols:
+All provider boundaries are expressed through framework-owned Protocols in `src/pyingestkit/ports/`:
 
-```text
-SourceConnector
-Decoder
-ArtifactStore
-DatasetVersionStore
-DatasetPublisher
-DatasetVersionMaterializerV2
-DatasetTargetV2
-```
+- **Frozen 2.0 core ports**: `SourceConnector`, `Decoder`, `ArtifactStore`, `DatasetVersionStore`, `DatasetPublisher`, `DatasetVersionMaterializerV2`, `DatasetTargetV2`.
+- **Additive 2.1 governance ports**: `PublicationLedger`, `ConditionalDatasetPublisher`, `DatasetVersionGarbageCollector`.
+- **Additive 2.3 operational & scale ports**: `RuntimeObserver` (`pyingestkit.observability`), `StreamingArtifactStore`, `StreamingDecoder` (`pyingestkit.ports.streaming`).
 
-Provider implementations are replaceable. Durable public contracts use portable references rather than boto3 clients, SQLAlchemy engines, open file handles or DataFrames.
+Architecture tests (`tests/architecture/`) enforce that `domain/`, `ports/`, `observability/` and `application/` never import physical SDKs (`boto3`, `botocore`, `psycopg`, `sqlalchemy`, `httpx`, `pyarrow`, `openpyxl`, `opentelemetry`).
 
 ## Lifecycle invariants
 
-PyIngestKit 2.0 keeps several distinctions explicit:
-
 ```text
 ArtifactStore       != DatasetVersionStore
-ArtifactStore       != publication target
-DatasetVersion      != provider object version
-Replay              != new source acquisition
-PyIngestKit         != orchestrator
+Physical write      != governed CAS publication
+DatasetVersion      != provider object version / ETag
+UNKNOWN_OUTCOME     -> reconciliation required (never blind retry)
+Replay              != live source reacquisition
+PyIngestKit         != external orchestrator
 ```
 
-The framework preserves durable RAW evidence, creates immutable DatasetVersion identity, separates write from publication, and keeps target materialization explicit.
-
-## Replay
-
-Strict replay starts from preserved historical evidence, allocates a new `IngestionRunId`, and verifies the resulting immutable dataset identity. Missing or inconsistent replay evidence fails closed; the runtime does not silently reacquire the source.
+- **Frozen 2.x root**: `pyingestkit.__all__` remains strictly limited to 11 symbols.
+- **RFC-001 CAS governance**: exactly one writer wins for a given `expected_revision`; framework-owned revisions prevent ABA; current, held, unresolved and unverified versions are protected from GC; rollback publishes a new CAS revision pointing to an existing immutable version without mutating bytes.
+- **Fail-safe observability**: observer exceptions are isolated and can never fail an ingestion run.
 
 ## Transformation boundary
 
-Business-domain transformation remains outside the ingestion core. PyTransformKit integration uses portable references rather than sharing provider clients or in-memory DataFrames as durable framework contracts.
+Business-domain transformation stays outside the ingestion core. Optional PyTransformKit integration exchanges portable references rather than live SDK clients or in-memory DataFrames:
 
 ```text
 PyIngestKit DatasetVersionReference
-        ↓
-portable ResourceReference
-        ↓
-PyTransformKit InputBinding
-        ↓
-transformation output resource
-        ↓
-PyIngestKit governed DatasetVersion
-        ↓
-explicit publication
+  -> portable ResourceReference
+  -> PyTransformKit InputBinding
+  -> transformation output resource
+  -> PyIngestKit governed DatasetVersion
+  -> explicit CAS publication
 ```
 
 ## Product boundary
 
-PyIngestKit does not absorb distributed scheduling, worker fleets, generic DAG orchestration, IAM, catalog, GUI/SaaS, cloud provisioning or infrastructure administration into its core runtime.
+PyIngestKit intentionally does not absorb distributed scheduling, worker fleets, generic DAG orchestration, IAM, data catalog/UI or cloud provisioning into its core runtime.
 
-## Detailed architecture records
+## Further reading
 
-- [V2 baseline](v2-lot00-baseline.md)
-- [Ingestion runtime](v2-lot10-ingestion-runtime.md)
-- [Strict replay](v2-lot11-strict-replay.md)
-- [HTTP acquisition](v2-lot13-http-acquisition.md)
-- [PostgreSQL target](v2-lot14-postgres-target.md)
-- [S3 object storage](v2-lot15-s3-object-storage.md)
-- [Canonical serialization](v2-lot16-canonical-serialization.md)
-- [PyTransformKit integration](v2-lot17-pytransformkit-integration.md)
-- [V1 semantic migration](v2-lot18-v1-semantic-migration.md)
-- [Provider / port conformance](v2-lot19-provider-port-conformance.md)
-- [Customer 360 beta gate](v2-lot20-customer360-beta-gate.md)
+- [V2 Public API Reference](../reference/api-v2.md)
+- [Provider Compatibility Matrix](../reference/provider-compatibility-v2.md)
+- [RFC-001 Publication & Lifecycle Governance](../rfc/RFC-001-publication-lifecycle-governance.md)
+- [RFC-002 Async Runtime & Streaming](../rfc/RFC-002-async-runtime-and-streaming.md)
+- [ADR Index (ADR-001 to ADR-062)](../adr/README.md)

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
+from time import monotonic
 
 from pyingestkit.application.decoders import DecoderRegistry
 from pyingestkit.application.sources import SourceRegistry
@@ -30,6 +31,8 @@ from pyingestkit.domain.runtime import (
     Retryability,
 )
 from pyingestkit.domain.shared import IngestionRunId
+from pyingestkit.observability.events import RuntimeEvent, RuntimeEventKind, RuntimeStage
+from pyingestkit.observability.ports import RuntimeObserver
 from pyingestkit.ports.artifacts import ArtifactStore
 from pyingestkit.ports.dataset_versions import DatasetPublisher, DatasetVersionStore
 from pyingestkit.validation.result import ValidationResult
@@ -48,6 +51,7 @@ class IngestionRuntime:
         versions: DatasetVersionStore,
         publisher: DatasetPublisher | None = None,
         clock: Callable[[], datetime] | None = None,
+        observer: RuntimeObserver | None = None,
     ) -> None:
         if not isinstance(sources, SourceRegistry):
             raise TypeError("IngestionRuntime sources must be SourceRegistry.")
@@ -59,6 +63,8 @@ class IngestionRuntime:
             raise TypeError("IngestionRuntime versions must implement DatasetVersionStore.")
         if publisher is not None and not isinstance(publisher, DatasetPublisher):
             raise TypeError("IngestionRuntime publisher must implement DatasetPublisher.")
+        if observer is not None and not isinstance(observer, RuntimeObserver):
+            raise TypeError("IngestionRuntime observer must implement RuntimeObserver.")
 
         self._sources = sources
         self._decoders = decoders
@@ -66,6 +72,7 @@ class IngestionRuntime:
         self._versions = versions
         self._publisher = publisher
         self._clock = clock or (lambda: datetime.now(UTC))
+        self._observer = observer
 
     @property
     def artifact_store(self) -> ArtifactStore:
@@ -105,6 +112,15 @@ class IngestionRuntime:
         context = self._correlation(run_id, correlation)
         created_at = self._now()
         started_at = self._now()
+        run_t0 = monotonic()
+        self._emit(
+            RuntimeEventKind.STARTED,
+            RuntimeStage.RUN,
+            run_id=run_id,
+            correlation=context,
+            dataset=definition.dataset,
+            attributes=(("definition_name", definition.name),),
+        )
 
         if not definition.raw_policy.enabled:
             return self._failed(
@@ -120,8 +136,18 @@ class IngestionRuntime:
                     category=FailureCategory.CONFIGURATION,
                     summary="V2 runtime requires durable RAW before decoding.",
                 ),
+                run_t0=run_t0,
             )
 
+        acquire_t0 = monotonic()
+        self._emit(
+            RuntimeEventKind.STARTED,
+            RuntimeStage.ACQUIRE,
+            run_id=run_id,
+            correlation=context,
+            dataset=definition.dataset,
+            attributes=(("source_kind", definition.source.kind.value),),
+        )
         try:
             connector = self._sources.resolve(definition.source)
             acquisition = connector.acquire(
@@ -132,6 +158,15 @@ class IngestionRuntime:
                 )
             )
         except (KeyError, LookupError, ValueError) as exc:
+            self._emit(
+                RuntimeEventKind.FAILED,
+                RuntimeStage.ACQUIRE,
+                run_id=run_id,
+                correlation=context,
+                dataset=definition.dataset,
+                duration_ms=(monotonic() - acquire_t0) * 1000.0,
+                error_code="runtime.source.configuration",
+            )
             return self._configuration_failure(
                 definition,
                 run_id,
@@ -140,11 +175,22 @@ class IngestionRuntime:
                 started_at,
                 component="source",
                 exc=exc,
+                run_t0=run_t0,
             )
 
         if acquisition.status is not AcquisitionStatus.SUCCEEDED:
             if acquisition.failure is None:
                 raise AssertionError("Acquisition failure invariant was not preserved.")
+            self._emit(
+                RuntimeEventKind.FAILED,
+                RuntimeStage.ACQUIRE,
+                run_id=run_id,
+                correlation=context,
+                dataset=definition.dataset,
+                duration_ms=(monotonic() - acquire_t0) * 1000.0,
+                status=acquisition.status.value,
+                error_code=acquisition.failure.error_code,
+            )
             return self._failed(
                 definition=definition,
                 run_id=run_id,
@@ -153,8 +199,27 @@ class IngestionRuntime:
                 started_at=started_at,
                 failure=acquisition.failure,
                 diagnostics=acquisition.diagnostics,
+                run_t0=run_t0,
             )
+        self._emit(
+            RuntimeEventKind.COMPLETED,
+            RuntimeStage.ACQUIRE,
+            run_id=run_id,
+            correlation=context,
+            dataset=definition.dataset,
+            duration_ms=(monotonic() - acquire_t0) * 1000.0,
+            status=acquisition.status.value,
+            attributes=(("size_bytes", str(acquisition.size_bytes or 0)),),
+        )
 
+        raw_t0 = monotonic()
+        self._emit(
+            RuntimeEventKind.STARTED,
+            RuntimeStage.RAW_PERSIST,
+            run_id=run_id,
+            correlation=context,
+            dataset=definition.dataset,
+        )
         raw_put = self._artifacts.put(
             PutArtifactRequest.from_acquisition(
                 acquisition,
@@ -165,6 +230,16 @@ class IngestionRuntime:
         if raw_put.status is not ArtifactPutStatus.SUCCEEDED:
             if raw_put.failure is None:
                 raise AssertionError("Artifact persistence failure invariant was not preserved.")
+            self._emit(
+                RuntimeEventKind.FAILED,
+                RuntimeStage.RAW_PERSIST,
+                run_id=run_id,
+                correlation=context,
+                dataset=definition.dataset,
+                duration_ms=(monotonic() - raw_t0) * 1000.0,
+                status=raw_put.status.value,
+                error_code=raw_put.failure.error_code,
+            )
             return self._failed(
                 definition=definition,
                 run_id=run_id,
@@ -173,9 +248,20 @@ class IngestionRuntime:
                 started_at=started_at,
                 failure=raw_put.failure,
                 diagnostics=acquisition.diagnostics + raw_put.diagnostics,
+                run_t0=run_t0,
             )
         if raw_put.reference is None:
             raise AssertionError("Successful RAW persistence did not expose ArtifactReference.")
+        self._emit(
+            RuntimeEventKind.COMPLETED,
+            RuntimeStage.RAW_PERSIST,
+            run_id=run_id,
+            correlation=context,
+            dataset=definition.dataset,
+            duration_ms=(monotonic() - raw_t0) * 1000.0,
+            status=raw_put.status.value,
+            attributes=(("artifact_id", raw_put.reference.artifact_id),),
+        )
 
         return self._execute_from_raw(
             definition=definition,
@@ -189,6 +275,7 @@ class IngestionRuntime:
             started_at=started_at,
             diagnostics=acquisition.diagnostics + raw_put.diagnostics,
             expected_version_id=None,
+            run_t0=run_t0,
         )
 
     def execute_from_raw(
@@ -217,6 +304,15 @@ class IngestionRuntime:
 
         run_id = self._run_id(ingestion_run_id)
         context = self._correlation(run_id, correlation)
+        run_t0 = monotonic()
+        self._emit(
+            RuntimeEventKind.STARTED,
+            RuntimeStage.RUN,
+            run_id=run_id,
+            correlation=context,
+            dataset=definition.dataset,
+            attributes=(("definition_name", definition.name), ("mode", "from_raw")),
+        )
         return self._execute_from_raw(
             definition=definition,
             raw_artifact=raw_artifact,
@@ -229,6 +325,7 @@ class IngestionRuntime:
             started_at=self._now(),
             diagnostics=(),
             expected_version_id=expected_version_id,
+            run_t0=run_t0,
         )
 
     def _execute_from_raw(
@@ -245,10 +342,29 @@ class IngestionRuntime:
         started_at: datetime,
         diagnostics: tuple[Diagnostic, ...],
         expected_version_id: str | None,
+        run_t0: float,
     ) -> IngestionResult:
+        decode_t0 = monotonic()
+        self._emit(
+            RuntimeEventKind.STARTED,
+            RuntimeStage.DECODE,
+            run_id=run_id,
+            correlation=correlation,
+            dataset=definition.dataset,
+            attributes=(("decoder_id", definition.decoder),),
+        )
         try:
             decoder = self._decoders.get(definition.decoder)
         except KeyError as exc:
+            self._emit(
+                RuntimeEventKind.FAILED,
+                RuntimeStage.DECODE,
+                run_id=run_id,
+                correlation=correlation,
+                dataset=definition.dataset,
+                duration_ms=(monotonic() - decode_t0) * 1000.0,
+                error_code="runtime.decoder.configuration",
+            )
             return self._configuration_failure(
                 definition,
                 run_id,
@@ -258,6 +374,7 @@ class IngestionRuntime:
                 component="decoder",
                 exc=exc,
                 diagnostics=diagnostics,
+                run_t0=run_t0,
             )
 
         decode_request = DecodeRequest(
@@ -271,6 +388,16 @@ class IngestionRuntime:
         if decoded.status is not DecodeStatus.SUCCEEDED:
             if decoded.failure is None:
                 raise AssertionError("Decode failure invariant was not preserved.")
+            self._emit(
+                RuntimeEventKind.FAILED,
+                RuntimeStage.DECODE,
+                run_id=run_id,
+                correlation=correlation,
+                dataset=definition.dataset,
+                duration_ms=(monotonic() - decode_t0) * 1000.0,
+                status=decoded.status.value,
+                error_code=decoded.failure.error_code,
+            )
             return self._failed(
                 definition=definition,
                 run_id=run_id,
@@ -279,10 +406,30 @@ class IngestionRuntime:
                 started_at=started_at,
                 failure=decoded.failure,
                 diagnostics=diagnostics,
+                run_t0=run_t0,
             )
         if decoded.representation is None:
             raise AssertionError("Successful decode did not expose representation.")
+        self._emit(
+            RuntimeEventKind.COMPLETED,
+            RuntimeStage.DECODE,
+            run_id=run_id,
+            correlation=correlation,
+            dataset=definition.dataset,
+            duration_ms=(monotonic() - decode_t0) * 1000.0,
+            status=decoded.status.value,
+            attributes=(("row_count", str(len(decoded.representation))),),
+        )
 
+        validate_t0 = monotonic()
+        self._emit(
+            RuntimeEventKind.STARTED,
+            RuntimeStage.VALIDATE,
+            run_id=run_id,
+            correlation=correlation,
+            dataset=definition.dataset,
+            attributes=(("rule_count", str(len(validation_rules))),),
+        )
         validation = validate_v2(
             ValidationRequest(
                 ingestion_run_id=run_id,
@@ -294,6 +441,16 @@ class IngestionRuntime:
             validation_rules,
         )
         if not validation.is_valid:
+            self._emit(
+                RuntimeEventKind.FAILED,
+                RuntimeStage.VALIDATE,
+                run_id=run_id,
+                correlation=correlation,
+                dataset=definition.dataset,
+                duration_ms=(monotonic() - validate_t0) * 1000.0,
+                error_code="runtime.validation.failed",
+                attributes=(("error_count", str(validation.error_count)),),
+            )
             return self._validation_failure(
                 definition,
                 run_id,
@@ -302,8 +459,26 @@ class IngestionRuntime:
                 started_at,
                 validation=validation,
                 diagnostics=diagnostics,
+                run_t0=run_t0,
             )
+        self._emit(
+            RuntimeEventKind.COMPLETED,
+            RuntimeStage.VALIDATE,
+            run_id=run_id,
+            correlation=correlation,
+            dataset=definition.dataset,
+            duration_ms=(monotonic() - validate_t0) * 1000.0,
+            status="valid",
+        )
 
+        version_t0 = monotonic()
+        self._emit(
+            RuntimeEventKind.STARTED,
+            RuntimeStage.VERSION,
+            run_id=run_id,
+            correlation=correlation,
+            dataset=definition.dataset,
+        )
         meta_items: list[tuple[str, str]] = [
             ("source_run_id", str(run_id)),
             ("source_raw_artifact_id", raw_artifact.artifact_id),
@@ -328,6 +503,15 @@ class IngestionRuntime:
             metadata=tuple(meta_items),
         )
         if expected_version_id is not None and version.version_id != expected_version_id:
+            self._emit(
+                RuntimeEventKind.FAILED,
+                RuntimeStage.VERSION,
+                run_id=run_id,
+                correlation=correlation,
+                dataset=definition.dataset,
+                duration_ms=(monotonic() - version_t0) * 1000.0,
+                error_code="runtime.version_mismatch",
+            )
             return self._failed(
                 definition=definition,
                 run_id=run_id,
@@ -346,12 +530,40 @@ class IngestionRuntime:
                     ),
                 ),
                 diagnostics=diagnostics,
+                run_t0=run_t0,
             )
 
         reference = self._versions.put(version)
+        self._emit(
+            RuntimeEventKind.COMPLETED,
+            RuntimeStage.VERSION,
+            run_id=run_id,
+            correlation=correlation,
+            dataset=definition.dataset,
+            duration_ms=(monotonic() - version_t0) * 1000.0,
+            attributes=(("version_id", reference.version_id),),
+        )
         published = None
         if publish:
+            publish_t0 = monotonic()
+            self._emit(
+                RuntimeEventKind.STARTED,
+                RuntimeStage.PUBLISH,
+                run_id=run_id,
+                correlation=correlation,
+                dataset=definition.dataset,
+                attributes=(("version_id", reference.version_id),),
+            )
             if self._publisher is None:
+                self._emit(
+                    RuntimeEventKind.FAILED,
+                    RuntimeStage.PUBLISH,
+                    run_id=run_id,
+                    correlation=correlation,
+                    dataset=definition.dataset,
+                    duration_ms=(monotonic() - publish_t0) * 1000.0,
+                    error_code="runtime.publisher_required",
+                )
                 return self._failed(
                     definition=definition,
                     run_id=run_id,
@@ -366,11 +578,22 @@ class IngestionRuntime:
                         summary="Publication was requested but no DatasetPublisher is configured.",
                     ),
                     diagnostics=diagnostics,
+                    run_t0=run_t0,
                 )
             published = self._publisher.publish(
                 reference,
                 ingestion_run_id=run_id,
                 published_at=self._now(),
+            )
+            self._emit(
+                RuntimeEventKind.COMPLETED,
+                RuntimeStage.PUBLISH,
+                run_id=run_id,
+                correlation=correlation,
+                dataset=definition.dataset,
+                duration_ms=(monotonic() - publish_t0) * 1000.0,
+                status="published",
+                attributes=(("version_id", reference.version_id),),
             )
 
         run = IngestionRun(
@@ -382,6 +605,16 @@ class IngestionRuntime:
             created_at=created_at,
             started_at=started_at,
             ended_at=self._now(),
+        )
+        self._emit(
+            RuntimeEventKind.COMPLETED,
+            RuntimeStage.RUN,
+            run_id=run_id,
+            correlation=correlation,
+            dataset=definition.dataset,
+            duration_ms=(monotonic() - run_t0) * 1000.0,
+            status=IngestionStatus.SUCCEEDED.value,
+            attributes=(("version_id", reference.version_id),),
         )
         return IngestionResult(
             run=run,
@@ -402,6 +635,7 @@ class IngestionRuntime:
         component: str,
         exc: Exception,
         diagnostics: tuple[Diagnostic, ...] = (),
+        run_t0: float | None = None,
     ) -> IngestionResult:
         return self._failed(
             definition=definition,
@@ -418,6 +652,7 @@ class IngestionRuntime:
                 details=(("exception_type", type(exc).__name__),),
             ),
             diagnostics=diagnostics,
+            run_t0=run_t0,
         )
 
     def _validation_failure(
@@ -430,6 +665,7 @@ class IngestionRuntime:
         *,
         validation: ValidationResult,
         diagnostics: tuple[Diagnostic, ...],
+        run_t0: float | None = None,
     ) -> IngestionResult:
         return self._failed(
             definition=definition,
@@ -446,6 +682,7 @@ class IngestionRuntime:
                 details=(("error_count", str(validation.error_count)),),
             ),
             diagnostics=diagnostics,
+            run_t0=run_t0,
         )
 
     def _failed(
@@ -458,6 +695,7 @@ class IngestionRuntime:
         started_at: datetime,
         failure: FailureEvidence,
         diagnostics: tuple[Diagnostic, ...] = (),
+        run_t0: float | None = None,
     ) -> IngestionResult:
         run = IngestionRun(
             ingestion_run_id=run_id,
@@ -469,7 +707,49 @@ class IngestionRuntime:
             started_at=started_at,
             ended_at=self._now(),
         )
+        self._emit(
+            RuntimeEventKind.FAILED,
+            RuntimeStage.RUN,
+            run_id=run_id,
+            correlation=correlation,
+            dataset=definition.dataset,
+            duration_ms=((monotonic() - run_t0) * 1000.0) if run_t0 is not None else None,
+            status=IngestionStatus.FAILED.value,
+            error_code=failure.error_code,
+        )
         return IngestionResult(run=run, diagnostics=diagnostics, failure=failure)
+
+    def _emit(
+        self,
+        kind: RuntimeEventKind,
+        stage: RuntimeStage,
+        *,
+        run_id: IngestionRunId,
+        correlation: CorrelationContext,
+        dataset: str,
+        duration_ms: float | None = None,
+        status: str | None = None,
+        error_code: str | None = None,
+        attributes: tuple[tuple[str, str], ...] = (),
+    ) -> None:
+        if self._observer is None:
+            return
+        try:
+            event = RuntimeEvent(
+                kind=kind,
+                stage=stage,
+                ingestion_run_id=run_id,
+                correlation_id=correlation.correlation_id,
+                dataset=dataset,
+                occurred_at=self._now(),
+                duration_ms=duration_ms,
+                status=status,
+                error_code=error_code,
+                attributes=attributes,
+            )
+            self._observer.on_event(event)
+        except Exception:  # noqa: BLE001 - observers must never fail ingestion
+            return
 
     @staticmethod
     def _failure(

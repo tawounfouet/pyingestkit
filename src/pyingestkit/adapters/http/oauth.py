@@ -8,7 +8,7 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from pyingestkit.adapters.http.transport import (
     HttpClientV2,
@@ -18,6 +18,33 @@ from pyingestkit.adapters.http.transport import (
 from pyingestkit.domain.shared.validation import require_non_blank
 
 _REDACTED = "***REDACTED***"
+_DEFAULT_OAUTH_TIMEOUT_SECONDS = 30.0
+_DEFAULT_OAUTH_MAX_BYTES = 1024 * 1024
+
+
+def _validate_token_url(token_url: str, *, allow_http: bool = True) -> str:
+    """Validate an OAuth 2.0 token endpoint URL without performing I/O."""
+    cleaned = token_url.strip()
+    parsed = urlsplit(cleaned)
+    scheme = parsed.scheme.lower()
+    allowed_schemes = {"http", "https"} if allow_http else {"https"}
+    if scheme not in allowed_schemes or not parsed.hostname:
+        expected = "HTTP(S)" if allow_http else "HTTPS"
+        raise ValueError(f"OAuth token_url must be a valid absolute {expected} URL.")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("OAuth token_url must not embed credentials.")
+    return cleaned
+
+
+def _validate_oauth_bounds(timeout_seconds: float, max_bytes: int) -> None:
+    if (
+        not isinstance(timeout_seconds, (int, float))
+        or isinstance(timeout_seconds, bool)
+        or timeout_seconds <= 0
+    ):
+        raise ValueError("OAuth timeout_seconds must be > 0.")
+    if not isinstance(max_bytes, int) or isinstance(max_bytes, bool) or max_bytes < 1:
+        raise ValueError("OAuth max_bytes must be an int >= 1.")
 
 
 class OAuthError(HttpTransportErrorV2):
@@ -83,15 +110,23 @@ class ClientCredentialsOAuthProvider:
         *,
         scopes: Sequence[str] = (),
         extra_params: Sequence[tuple[str, str]] = (),
+        timeout_seconds: float = _DEFAULT_OAUTH_TIMEOUT_SECONDS,
+        max_bytes: int = _DEFAULT_OAUTH_MAX_BYTES,
+        allow_http: bool = True,
     ) -> None:
         require_non_blank(token_url, "ClientCredentialsOAuthProvider token_url")
         require_non_blank(client_id, "ClientCredentialsOAuthProvider client_id")
         require_non_blank(client_secret, "ClientCredentialsOAuthProvider client_secret")
-        self._token_url = token_url
+        if not isinstance(allow_http, bool):
+            raise TypeError("ClientCredentialsOAuthProvider allow_http must be bool.")
+        _validate_oauth_bounds(timeout_seconds, max_bytes)
+        self._token_url = _validate_token_url(token_url, allow_http=allow_http)
         self._client_id = client_id
         self._client_secret = client_secret
         self._scopes = tuple(scopes)
         self._extra_params = tuple(extra_params)
+        self._timeout_seconds = float(timeout_seconds)
+        self._max_bytes = max_bytes
 
     @property
     def token_url(self) -> str:
@@ -117,7 +152,8 @@ class ClientCredentialsOAuthProvider:
             method="POST",
             headers=headers,
             body=body,
-            timeout_seconds=30.0,
+            timeout_seconds=self._timeout_seconds,
+            max_bytes=self._max_bytes,
         )
         response = client.send(request)
         if not 200 <= response.status_code <= 299:
@@ -180,16 +216,24 @@ class RefreshTokenOAuthProvider:
         client_secret: str | None = None,
         scopes: Sequence[str] = (),
         extra_params: Sequence[tuple[str, str]] = (),
+        timeout_seconds: float = _DEFAULT_OAUTH_TIMEOUT_SECONDS,
+        max_bytes: int = _DEFAULT_OAUTH_MAX_BYTES,
+        allow_http: bool = True,
     ) -> None:
         require_non_blank(token_url, "RefreshTokenOAuthProvider token_url")
         require_non_blank(client_id, "RefreshTokenOAuthProvider client_id")
         require_non_blank(refresh_token, "RefreshTokenOAuthProvider refresh_token")
-        self._token_url = token_url
+        if not isinstance(allow_http, bool):
+            raise TypeError("RefreshTokenOAuthProvider allow_http must be bool.")
+        _validate_oauth_bounds(timeout_seconds, max_bytes)
+        self._token_url = _validate_token_url(token_url, allow_http=allow_http)
         self._client_id = client_id
         self._client_secret = client_secret
         self._current_refresh_token = refresh_token
         self._scopes = tuple(scopes)
         self._extra_params = tuple(extra_params)
+        self._timeout_seconds = float(timeout_seconds)
+        self._max_bytes = max_bytes
         self._lock = threading.Lock()
 
     @property
@@ -219,7 +263,8 @@ class RefreshTokenOAuthProvider:
                 method="POST",
                 headers=headers,
                 body=body,
-                timeout_seconds=30.0,
+                timeout_seconds=self._timeout_seconds,
+                max_bytes=self._max_bytes,
             )
             response = client.send(request)
             if not 200 <= response.status_code <= 299:

@@ -5,8 +5,78 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping
 from contextlib import suppress
-from typing import Any, Protocol, cast
+from dataclasses import dataclass
+from typing import Any, Literal, Protocol, cast
 from urllib.parse import urlsplit
+
+S3RetryMode = Literal["legacy", "standard", "adaptive"]
+_ALLOWED_RETRY_MODES = frozenset({"legacy", "standard", "adaptive"})
+
+
+@dataclass(frozen=True, slots=True)
+class S3ClientPolicy:
+    """Explicit timeout, connection pool, retry and multipart policy for S3 clients."""
+
+    connect_timeout_seconds: float = 10.0
+    read_timeout_seconds: float = 60.0
+    max_pool_connections: int = 10
+    max_attempts: int = 3
+    retry_mode: S3RetryMode = "standard"
+    multipart_threshold_bytes: int = 64 * 1024 * 1024
+    multipart_chunk_bytes: int = 8 * 1024 * 1024
+
+    def __post_init__(self) -> None:
+        for name, value in (
+            ("connect_timeout_seconds", self.connect_timeout_seconds),
+            ("read_timeout_seconds", self.read_timeout_seconds),
+        ):
+            if not isinstance(value, (int, float)) or isinstance(value, bool) or value <= 0:
+                raise ValueError(f"S3ClientPolicy {name} must be > 0.")
+        for name, value in (
+            ("max_pool_connections", self.max_pool_connections),
+            ("max_attempts", self.max_attempts),
+        ):
+            if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+                raise ValueError(f"S3ClientPolicy {name} must be an int >= 1.")
+        if self.retry_mode not in _ALLOWED_RETRY_MODES:
+            raise ValueError(
+                "S3ClientPolicy retry_mode must be 'legacy', 'standard', or 'adaptive'."
+            )
+        if (
+            not isinstance(self.multipart_threshold_bytes, int)
+            or isinstance(self.multipart_threshold_bytes, bool)
+            or self.multipart_threshold_bytes < 5 * 1024 * 1024
+        ):
+            raise ValueError("S3ClientPolicy multipart_threshold_bytes must be >= 5 MiB.")
+        if (
+            not isinstance(self.multipart_chunk_bytes, int)
+            or isinstance(self.multipart_chunk_bytes, bool)
+            or self.multipart_chunk_bytes < 5 * 1024 * 1024
+        ):
+            raise ValueError(
+                "S3ClientPolicy multipart_chunk_bytes must be >= 5 MiB (S3 minimum part size)."
+            )
+
+    def to_botocore_kwargs(self) -> dict[str, Any]:
+        """Return keyword arguments suitable for botocore.config.Config."""
+        return {
+            "connect_timeout": float(self.connect_timeout_seconds),
+            "read_timeout": float(self.read_timeout_seconds),
+            "max_pool_connections": self.max_pool_connections,
+            "retries": {"max_attempts": self.max_attempts, "mode": self.retry_mode},
+        }
+
+    def to_botocore_config(self) -> Any:
+        """Translate into botocore.config.Config lazily."""
+        import importlib
+
+        try:
+            botocore_config = importlib.import_module("botocore.config")
+        except ModuleNotFoundError as exc:
+            raise RuntimeError(
+                "S3ClientPolicy.to_botocore_config requires botocore ('s3' extra)."
+            ) from exc
+        return botocore_config.Config(**self.to_botocore_kwargs())
 
 
 class S3BodyV2(Protocol):
@@ -40,18 +110,27 @@ def create_s3_client_v2(
     *,
     region_name: str | None,
     endpoint_url: str | None,
+    client_policy: S3ClientPolicy | None = None,
 ) -> S3ClientV2:
     """Create the optional boto3 client only when a caller actually needs it."""
     validate_s3_endpoint_v2(endpoint_url)
+    if client_policy is not None and not isinstance(client_policy, S3ClientPolicy):
+        raise TypeError("create_s3_client_v2 client_policy must be S3ClientPolicy.")
     try:
         import boto3  # type: ignore[import-untyped]
     except ModuleNotFoundError as exc:
         raise RuntimeError(
             "S3 V2 adapters require boto3. Install PyIngestKit with the 's3' extra."
         ) from exc
+    kwargs: dict[str, Any] = {
+        "region_name": region_name,
+        "endpoint_url": endpoint_url,
+    }
+    if client_policy is not None:
+        kwargs["config"] = client_policy.to_botocore_config()
     return cast(
         S3ClientV2,
-        boto3.client("s3", region_name=region_name, endpoint_url=endpoint_url),
+        boto3.client("s3", **kwargs),
     )
 
 
@@ -72,6 +151,7 @@ class S3ObjectIOV2:
         bucket: str,
         prefix: str,
         client: S3ClientV2,
+        client_policy: S3ClientPolicy | None = None,
     ) -> None:
         normalized_bucket = bucket.strip()
         if not normalized_bucket or any(char.isspace() for char in normalized_bucket):
@@ -86,6 +166,7 @@ class S3ObjectIOV2:
         self.bucket = normalized_bucket
         self.prefix = normalized_prefix
         self.client = client
+        self.client_policy = client_policy or S3ClientPolicy()
 
     def key(self, *parts: str) -> str:
         safe: list[str] = []
@@ -119,6 +200,17 @@ class S3ObjectIOV2:
     ) -> bool:
         if self.head(key) is not None:
             return False
+        if (
+            len(content) >= self.client_policy.multipart_threshold_bytes
+            and self._supports_multipart()
+        ):
+            return self.put_create_once_multipart(
+                key,
+                content,
+                kind=kind,
+                content_type=content_type,
+                chunk_bytes=self.client_policy.multipart_chunk_bytes,
+            )
         digest = hashlib.sha256(content).hexdigest()
         request: dict[str, Any] = {
             "Bucket": self.bucket,
@@ -139,6 +231,85 @@ class S3ObjectIOV2:
                 return False
             raise RuntimeError("Unable to create immutable S3 object.") from exc
         return True
+
+    def _supports_multipart(self) -> bool:
+        return all(
+            callable(getattr(self.client, name, None))
+            for name in (
+                "create_multipart_upload",
+                "upload_part",
+                "complete_multipart_upload",
+                "abort_multipart_upload",
+            )
+        )
+
+    def put_create_once_multipart(
+        self,
+        key: str,
+        content: bytes,
+        *,
+        kind: str,
+        content_type: str | None = None,
+        chunk_bytes: int | None = None,
+    ) -> bool:
+        """Upload a large immutable object using S3 multipart upload with abort-on-error."""
+        if self.head(key) is not None:
+            return False
+        if not self._supports_multipart():
+            raise S3ConditionalWriteCapabilityErrorV2(
+                "S3 client does not support multipart upload operations."
+            )
+        part_size = chunk_bytes or self.client_policy.multipart_chunk_bytes
+        digest = hashlib.sha256(content).hexdigest()
+        create_kwargs: dict[str, Any] = {
+            "Bucket": self.bucket,
+            "Key": key,
+            "Metadata": {
+                "pyingestkit-sha256": digest,
+                "pyingestkit-kind": kind,
+            },
+        }
+        if content_type is not None:
+            create_kwargs["ContentType"] = content_type
+
+        client_any: Any = self.client
+        upload_id: str | None = None
+        try:
+            created = client_any.create_multipart_upload(**create_kwargs)
+            upload_id = str(created["UploadId"])
+            parts: list[dict[str, Any]] = []
+            part_number = 1
+            for offset in range(0, len(content), part_size):
+                chunk = content[offset : offset + part_size]
+                resp = client_any.upload_part(
+                    Bucket=self.bucket,
+                    Key=key,
+                    UploadId=upload_id,
+                    PartNumber=part_number,
+                    Body=chunk,
+                )
+                parts.append({"PartNumber": part_number, "ETag": resp["ETag"]})
+                part_number += 1
+
+            client_any.complete_multipart_upload(
+                Bucket=self.bucket,
+                Key=key,
+                UploadId=upload_id,
+                MultipartUpload={"Parts": parts},
+                IfNoneMatch="*",
+            )
+            return True
+        except Exception as exc:  # noqa: BLE001 - optional provider boundary
+            if upload_id is not None:
+                with suppress(Exception):
+                    client_any.abort_multipart_upload(
+                        Bucket=self.bucket,
+                        Key=key,
+                        UploadId=upload_id,
+                    )
+            if _error_code(exc) in {"412", "PreconditionFailed"}:
+                return False
+            raise RuntimeError("Unable to complete multipart S3 upload.") from exc
 
     def put_replace(
         self,

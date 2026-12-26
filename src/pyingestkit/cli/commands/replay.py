@@ -34,8 +34,6 @@ from pyingestkit.cli.exit_codes import ExitCode
 from pyingestkit.core.exceptions import ReplayError, ReplayMismatchError
 from pyingestkit.domain.artifacts import ArtifactIntegrityError
 from pyingestkit.domain.governance import ConditionalPublicationStatus
-from pyingestkit.replay import ReplayService
-from pyingestkit.runtime import Runner
 
 _PUBLICATION_EXIT_CODES = {
     ConditionalPublicationStatus.SUCCEEDED: ExitCode.SUCCESS,
@@ -223,6 +221,9 @@ def replay_command(
         return
 
     # V1 Replay Service Legacy Path
+    from pyingestkit.replay import ReplayService
+    from pyingestkit.runtime import Runner
+
     metadata = metadata_store_or_exit(project_config, workspace=effective_workspace)
     artifact_store_v1 = artifact_store_or_exit(project_config, workspace=effective_workspace)
     runner = Runner(artifact_store_v1, metadata_store=metadata)

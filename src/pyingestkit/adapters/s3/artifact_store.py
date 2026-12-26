@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
 from pyingestkit.adapters.s3._objects import (
+    S3ClientPolicy,
     S3ClientV2,
     S3ObjectIOV2,
     create_s3_client_v2,
@@ -67,16 +68,22 @@ class S3ArtifactStoreV2:
         region_name: str | None = None,
         endpoint_url: str | None = None,
         client: S3ClientV2 | None = None,
+        client_policy: S3ClientPolicy | None = None,
     ) -> None:
         validate_s3_endpoint_v2(endpoint_url)
+        if client_policy is not None and not isinstance(client_policy, S3ClientPolicy):
+            raise TypeError("S3ArtifactStoreV2 client_policy must be S3ClientPolicy.")
         resolved_client = client or create_s3_client_v2(
             region_name=region_name,
             endpoint_url=endpoint_url,
+            client_policy=client_policy,
         )
+        self._client_policy = client_policy
         self._objects = S3ObjectIOV2(
             bucket=bucket,
             prefix=prefix,
             client=resolved_client,
+            client_policy=client_policy,
         )
 
     @property

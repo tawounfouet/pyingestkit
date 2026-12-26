@@ -1,6 +1,7 @@
 """S3-compatible adapters for PyIngestKit V2."""
 
 from pyingestkit.adapters.s3._objects import (
+    S3ClientPolicy,
     S3ClientV2,
     S3ConditionalWriteCapabilityErrorV2,
 )
@@ -12,6 +13,7 @@ from pyingestkit.adapters.s3.garbage_collector import S3DatasetVersionGarbageCol
 __all__ = [
     "S3ArtifactReaderV2",
     "S3ArtifactStoreV2",
+    "S3ClientPolicy",
     "S3ClientV2",
     "S3ConditionalDatasetPublisher",
     "S3ConditionalWriteCapabilityErrorV2",

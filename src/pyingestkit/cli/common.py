@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import TYPE_CHECKING, Any, NoReturn
 
 import typer
 import yaml
@@ -15,19 +15,17 @@ from pyingestkit.core.exceptions import ConfigurationError
 from pyingestkit.core.job import Job
 from pyingestkit.core.registry import JobRegistry
 from pyingestkit.logging import redact_text
-from pyingestkit.metadata import MetadataStore, create_metadata_store
 from pyingestkit.plugins.discovery import (
     PluginFailure,
     load_registry,
     load_registry_with_diagnostics,
 )
-from pyingestkit.versioning import (
-    DatasetVersionStore,
-    FilesystemDatasetVersionStore,
-    S3DatasetVersionStore,
-)
 
 from .console import error_console
+
+if TYPE_CHECKING:
+    from pyingestkit.metadata import MetadataStore
+    from pyingestkit.versioning import DatasetVersionStore
 
 
 def get_registry() -> JobRegistry:
@@ -99,6 +97,8 @@ def metadata_store_or_exit(
     *,
     workspace: Path,
 ) -> MetadataStore:
+    from pyingestkit.metadata import create_metadata_store
+
     try:
         return create_metadata_store(project_config.metadata, workspace=workspace)
     except ConfigurationError as exc:
@@ -110,6 +110,11 @@ def dataset_version_store_or_exit(
     *,
     workspace: Path,
 ) -> DatasetVersionStore:
+    from pyingestkit.versioning import (
+        FilesystemDatasetVersionStore,
+        S3DatasetVersionStore,
+    )
+
     artifact_store = artifact_store_or_exit(project_config, workspace=workspace)
     if isinstance(artifact_store, S3ArtifactStore):
         return S3DatasetVersionStore(artifact_store)

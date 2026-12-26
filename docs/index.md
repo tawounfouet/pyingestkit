@@ -6,116 +6,75 @@
 
 <p align="center">
   <strong>From any source to reliable datasets.</strong><br>
-  <code>Acquire</code> &nbsp;→&nbsp; <code>Process</code> &nbsp;→&nbsp; <code>Validate</code> &nbsp;→&nbsp; <code>Publish</code>
+  <code>Acquire</code> &nbsp;->&nbsp; <code>Preserve RAW</code> &nbsp;->&nbsp; <code>Validate</code> &nbsp;->&nbsp; <code>Publish</code>
 </p>
 
 ---
 
-PyIngestKit is a focused framework for acquiring external data, preserving durable RAW evidence, decoding and validating it, creating immutable dataset versions, and publishing or materializing them explicitly.
+PyIngestKit is a focused Python framework for acquiring external data, preserving durable RAW evidence, decoding and validating it, producing immutable content-addressed dataset versions, and publishing or materializing them explicitly.
 
-!!! success "Stable release"
-    The current stable release is **PyIngestKit 2.2.1 / LOT-37**. It consolidates the production-grade capabilities (CLI `pik`, PostgreSQL staging UPSERT/MERGE, anti-SSRF HTTP & OAuth 2.0, strict replay traceability, OIDC supply-chain publishing) while preserving the exact 2.0 root, `IngestionRuntime.run(...)`, provider Protocols and 2.1 governance contracts.
+!!! success "Stable 2.x line"
+    The current stable release is **PyIngestKit 2.2.1** (with upcoming 2.3 production-readiness enhancements on the 2.x line). The frozen 2.0 package root (11 symbols), `IngestionRuntime.run(...)`, provider Protocols and 2.1 RFC-001 governance contracts remain backwards-compatible across 2.x.
 
-!!! info "2.x governance & production"
-    Publication/lifecycle governance is additive under qualified namespaces: durable Memory/PostgreSQL ledgers, filesystem/S3 CAS, retention/holds, guarded GC, rollback, crash/restart reconciliation, transactional PostgreSQL staging and hardened HTTP acquisition.
-
-[Install 2.2](getting-started/installation.md){ .md-button .md-button--primary }
+[Install 2.x](getting-started/installation.md){ .md-button .md-button--primary }
 [2.x Quickstart](getting-started/quickstart.md){ .md-button }
-[Migrate V1 → V2](guides/migrate-v1-to-v2.md){ .md-button }
-[Provider matrix](reference/provider-compatibility-v2.md){ .md-button }
+[CLI (`pik`) Runbook](guides/cli-and-governance-runbook.md){ .md-button }
+[V2 API Reference](reference/api-v2.md){ .md-button }
 
 ## What PyIngestKit owns
 
-PyIngestKit owns **how to ingest**. External orchestrators own **when to run**.
+PyIngestKit owns **how to ingest**. External orchestrators (Airflow, Dagster, Prefect) own **when to run**.
 
 ```text
-Source
-  -> acquisition
-  -> durable immutable RAW ArtifactReference
-  -> Decoder
+Source (Filesystem / HTTP / Paginated HTTP)
+  -> acquisition (SSRF & OAuth 2.0 hardened)
+  -> durable immutable RAW ArtifactReference (Filesystem / S3 multipart)
+  -> Decoder (CSV / JSON(L) / Parquet / Excel + chunked streaming)
   -> validation / quality evidence
   -> immutable DatasetVersion
-  -> explicit publication or target materialization
-  -> strict replay / verification
+  -> explicit CAS publication (Memory / PostgreSQL ledger) or target materialization (PostgreSQL UPSERT/MERGE)
+  -> strict replay, retention holds, guarded GC & governed rollback
 ```
 
 It is intentionally not a scheduler, distributed worker platform, generic DAG engine, IAM system, data catalog or cloud-provisioning framework.
 
-## Stable 2.x capabilities
+## Production 2.x capabilities
 
-- compact V2 root centered on `IngestionDefinition`, `IngestionRuntime`, `Source` and portable references;
-- durable immutable RAW evidence with provenance;
-- CSV / JSON(L) decoding;
-- validation and quality evidence;
-- immutable `DatasetVersion` identity and explicit publication;
-- strict replay without silent source reacquisition;
-- local filesystem acquisition, artifacts and dataset-version storage;
-- HTTP acquisition through the optional `[http]` provider;
-- PostgreSQL target materialization through `[postgres]`;
-- S3-compatible artifact and dataset-version storage through `[s3]`;
-- canonical portable serialization across framework boundaries;
-- optional PyTransformKit integration through portable references;
-- explicit V1 → V2 semantic migration rather than compatibility aliases;
-- additive 2.1 lifecycle governance with durable ledgers, CAS publication, retention/holds, guarded GC and rollback.
+- **Frozen 2.x root** centered on `IngestionDefinition`, `IngestionRuntime`, `Source` and portable references;
+- **Durable immutable RAW evidence** on Filesystem or S3-compatible object storage (including create-once multipart upload);
+- **Bounded V2 decoders**: CSV, JSON/JSONL, Apache Parquet (`[parquet]`) and read-only Excel `.xlsx` (`[excel]`), plus additive chunked streaming (`decode_batches()`);
+- **Hardened HTTP(S) acquisition** (`[http]`): anti-SSRF / DNS-rebinding protection, public `SsrfSafeHttpTransport`, explicit proxy policy, OAuth 2.0 token lifecycle, safe `POST`/`PUT` and cross-origin redirect handling, and composable pagination (`Link`, cursor, offset/limit);
+- **Transactional PostgreSQL materialization** (`[postgres]`): `APPEND`, `REPLACE`, `TRUNCATE_LOAD`, `UPSERT` and `MERGE` via temp staging `COPY`, atomic destination-serialized idempotence, `PostgresConnectionPolicy` timeouts/pools, and separated DDL (`auto_create_schema=False`, `ensure_schema()`, `render_ddl_sql()`);
+- **RFC-001 lifecycle governance**: Memory/PostgreSQL `PublicationLedger`, Filesystem/S3 CAS publication, `VersionHold`, guarded GC, governed rollback and `UNKNOWN_OUTCOME` reconciliation;
+- **Provider-neutral V2 observability** (`pyingestkit.observability`): fail-safe `RuntimeObserver`, `StdlibJsonLogObserver`, `CompositeObserver`, and optional `OpenTelemetryObserver` (`[observability]`);
+- **Operational CLI `pik`** (`[cli]`): `pik doctor`, `pik replay --v2 --publish`, `pik governance` (`ops`, `unresolved`, `holds`, `rollback`, `gc`) and `pik db` (`render-ddl`, `init-schema`) with typed exit codes.
 
-See the [2.2 release notes](releases/v2.2.1.md), [provider compatibility matrix](reference/provider-compatibility-v2.md) and [stable qualification](releases/v2.1.0-qualification.md).
+## Practical guides
 
-## Start here
+- [Decoders & Streaming (CSV, JSON, Parquet, Excel)](guides/decoders-and-streaming.md)
+- [HTTP Acquisition, OAuth, Pagination & SSRF Hardening](guides/http-acquisition-and-ssrf-hardening.md)
+- [PostgreSQL Staging, UPSERT/MERGE & Production Ops](guides/postgres-upsert-merge-and-staging.md)
+- [S3 Object Storage, Policies & Multipart](guides/s3-storage-and-multipart.md)
+- [Historical Replay & Provenance](guides/historical-replay-and-provenance.md)
+- [Observability & Production Operations](guides/observability-and-production-ops.md)
+- [CLI (`pik`) & Governance Runbook](guides/cli-and-governance-runbook.md)
 
-### New 2.x users
+## Reference, architecture & governance
 
-1. [Install PyIngestKit 2.2](getting-started/installation.md).
-2. Run the [2.x Quickstart](getting-started/quickstart.md).
-3. Review the [2.x provider compatibility matrix](reference/provider-compatibility-v2.md).
-4. Read the [architecture overview](architecture/overview.md).
+- [V2 Public API Reference](reference/api-v2.md)
+- [Provider Compatibility Matrix](reference/provider-compatibility-v2.md)
+- [Architecture Overview](architecture/overview.md)
+- [RFC-001 Publication & Lifecycle Governance](rfc/RFC-001-publication-lifecycle-governance.md)
+- [RFC-002 Async Runtime & Streaming](rfc/RFC-002-async-runtime-and-streaming.md)
+- [ADR Index (ADR-001 to ADR-062)](adr/README.md)
 
-### Migrating existing 1.x applications
+## Migrating existing V1 applications
 
-PyIngestKit 2.0 is a major-version boundary. V1 `Job / Pipeline / Step / Runner` execution semantics are not aliases for the V2 runtime.
-
-Use the [V1 → V2 migration guide](guides/migrate-v1-to-v2.md) to inventory V1 dependencies, convert supported persisted semantics, rebuild ingestion around `IngestionRuntime.run(...)`, and verify RAW, DatasetVersion and replay behavior.
-
-### Qualification and release evidence
-
-- [PyIngestKit 2.2.1 release notes](releases/v2.2.1.md)
-- [PyIngestKit 2.1.0 release notes](releases/v2.1.0.md)
-- [2.1 stable qualification](releases/v2.1.0-qualification.md)
-- [2.1 auditable qualification evidence](releases/v2.1.0-evidence.md)
-- [Historical 2.0.0 release notes](releases/v2.0.0.md)
-- [Provider compatibility matrix](reference/provider-compatibility-v2.md)
-- [Post-2.0 scope review](roadmap/post-2.0-scope-review.md)
-
-## Architecture
-
-- [Architecture overview](architecture/overview.md)
-- [V2 baseline](architecture/v2-lot00-baseline.md)
-- [Ingestion runtime](architecture/v2-lot10-ingestion-runtime.md)
-- [Strict replay](architecture/v2-lot11-strict-replay.md)
-- [HTTP acquisition](architecture/v2-lot13-http-acquisition.md)
-- [PostgreSQL target](architecture/v2-lot14-postgres-target.md)
-- [S3 object storage](architecture/v2-lot15-s3-object-storage.md)
-- [Canonical serialization](architecture/v2-lot16-canonical-serialization.md)
-- [PyTransformKit integration](architecture/v2-lot17-pytransformkit-integration.md)
-- [V1 semantic migration](architecture/v2-lot18-v1-semantic-migration.md)
-- [Provider / port conformance](architecture/v2-lot19-provider-port-conformance.md)
-- [Customer 360 beta gate](architecture/v2-lot20-customer360-beta-gate.md)
-
-## Historical V1.x documentation
-
-The immutable V1 line remains available for applications that still depend on the V1 execution model. In the versioned documentation, **1.0** preserves the V1 stable line while **latest** follows the maintained 2.x documentation.
-
-Within the current documentation tree, V1 material is grouped under **Historical V1.x** in the navigation. Start with:
-
-- [V1 quickstart](guides/v1-quickstart.md)
-- [V1 stable contract](reference/stable-contract-v1.md)
-- [V1 compatibility contract](reference/compatibility-v1.md)
-- [V1.0.0 release notes](releases/v1.0.0.md)
-- [V0.6 → V1 migration guide](guides/migrate-v0.6-to-v1.md)
+PyIngestKit 2.0 is a major-version boundary. V1 `Job / Pipeline / Step / Runner` execution semantics are not aliases for the V2 runtime. Use the [V1 to V2 migration guide](guides/migrate-v1-to-v2.md) to plan and verify migration. Historical V1.x documentation remains accessible under **Releases > Historical V1.x**.
 
 ## Documentation versions
 
-The online documentation is versioned with **Mike**:
+The online documentation is versioned with **Mike** and published automatically from `main`:
 
-- `latest` follows the maintained **2.x** documentation;
-- `2.0` holds the maintained documentation of every 2.x release, and is what `latest` points to;
+- `latest` points to the current maintained **2.x** minor documentation line;
 - `1.0` preserves the historical V1 stable documentation line.

@@ -134,8 +134,9 @@ pik doctor --json
 | `pyingestkit[http]` | Robust HTTP(S) acquisition with retry policies | `httpx`, `httpcore` |
 | `pyingestkit[postgres]`| PostgreSQL targets, staging & publication ledger | `psycopg`, `sqlalchemy` |
 | `pyingestkit[s3]` | S3 / MinIO / Ceph / R2 object storage artifacts | `boto3` |
-| `pyingestkit[parquet]` | V1 `ParquetParser` only, no V2 decoder yet | `pyarrow` |
-| `pyingestkit[excel]` | V1 `ExcelParser` only (`.xlsx`), no V2 decoder yet | `openpyxl` |
+| `pyingestkit[parquet]` | V2 `ParquetDecoder` and V1 `ParquetParser` | `pyarrow` |
+| `pyingestkit[excel]` | V2 `ExcelDecoder` (`.xlsx`, read-only) and V1 `ExcelParser` | `openpyxl` |
+| `pyingestkit[observability]` | Optional OpenTelemetry metrics observer (`OpenTelemetryObserver`) | `opentelemetry-api` |
 
 ---
 

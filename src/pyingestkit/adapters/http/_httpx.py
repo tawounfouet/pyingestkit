@@ -71,17 +71,99 @@ class SsrfSafeNetworkBackend(httpcore.NetworkBackend):
         self._real_backend.sleep(seconds)
 
 
+_HTTPCORE_TRANSPORT_ERRORS = (
+    httpcore.NetworkError,
+    httpcore.ProtocolError,
+    httpcore.ProxyError,
+    httpcore.UnsupportedProtocol,
+)
+
+
+class _HttpcoreResponseStream(httpx.SyncByteStream):
+    """Bridge an httpcore.Response stream to httpx.SyncByteStream without private hooks."""
+
+    def __init__(self, core_response: httpcore.Response) -> None:
+        self._core_response = core_response
+
+    def __iter__(self) -> Iterator[bytes]:
+        try:
+            yield from self._core_response.iter_stream()
+        except httpcore.TimeoutException as exc:
+            raise httpx.ReadTimeout(str(exc)) from exc
+        except _HTTPCORE_TRANSPORT_ERRORS as exc:
+            raise httpx.ReadError(str(exc)) from exc
+
+    def close(self) -> None:
+        self._core_response.close()
+
+
+class SsrfSafeHttpTransport(httpx.BaseTransport):
+    """Public httpx.BaseTransport wrapping httpcore with SSRF-validated networking."""
+
+    def __init__(
+        self,
+        validator: AntiSsrfValidator | None = None,
+        *,
+        proxy_url: str | None = None,
+    ) -> None:
+        effective_validator = validator or AntiSsrfValidator()
+        backend = SsrfSafeNetworkBackend(effective_validator)
+        # The TLS context comes from HTTPX, so SSL_CERT_FILE and SSL_CERT_DIR are honoured.
+        ssl_context = httpx.create_ssl_context()
+        if proxy_url is not None:
+            self._pool: httpcore.ConnectionPool | httpcore.HTTPProxy = httpcore.HTTPProxy(
+                proxy_url=proxy_url,
+                ssl_context=ssl_context,
+                network_backend=backend,
+            )
+        else:
+            self._pool = httpcore.ConnectionPool(
+                ssl_context=ssl_context,
+                network_backend=backend,
+            )
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        core_request = httpcore.Request(
+            method=request.method,
+            url=httpcore.URL(
+                scheme=request.url.raw_scheme,
+                host=request.url.raw_host,
+                port=request.url.port,
+                target=request.url.raw_path,
+            ),
+            headers=request.headers.raw,
+            content=request.stream,
+            extensions=request.extensions,
+        )
+        try:
+            core_response = self._pool.handle_request(core_request)
+        except SsrfSecurityError:
+            raise
+        except httpcore.TimeoutException as exc:
+            raise httpx.TimeoutException(str(exc)) from exc
+        except httpcore.ProxyError as exc:
+            raise httpx.ProxyError(str(exc)) from exc
+        except _HTTPCORE_TRANSPORT_ERRORS as exc:
+            raise httpx.TransportError(str(exc)) from exc
+
+        return httpx.Response(
+            status_code=core_response.status,
+            headers=core_response.headers,
+            stream=_HttpcoreResponseStream(core_response),
+            extensions=core_response.extensions,
+        )
+
+    def close(self) -> None:
+        self._pool.close()
+
+
 def create_ssrf_safe_transport(
     validator: AntiSsrfValidator | None = None,
-) -> httpx.HTTPTransport:
+    *,
+    proxy_url: str | None = None,
+) -> SsrfSafeHttpTransport:
     """Create an HTTPX transport with SSRF protection and DNS rebinding immunity."""
-    effective_validator = validator or AntiSsrfValidator()
-    backend = SsrfSafeNetworkBackend(effective_validator)
-    # The TLS context comes from HTTPX, so SSL_CERT_FILE and SSL_CERT_DIR are honoured.
-    ssl_context = httpx.create_ssl_context()
-    transport = httpx.HTTPTransport(verify=ssl_context)
-    transport._pool = httpcore.ConnectionPool(ssl_context=ssl_context, network_backend=backend)
-    return transport
+    return SsrfSafeHttpTransport(validator=validator, proxy_url=proxy_url)
 
 
 class HttpxHttpClientV2:
@@ -92,12 +174,13 @@ class HttpxHttpClientV2:
         *,
         client: httpx.Client | None = None,
         validator: AntiSsrfValidator | None = None,
+        proxy_url: str | None = None,
     ) -> None:
-        self._transport: httpx.HTTPTransport | None = None
+        self._transport: SsrfSafeHttpTransport | None = None
         if client is not None:
             self._client = client
         else:
-            self._transport = create_ssrf_safe_transport(validator)
+            self._transport = create_ssrf_safe_transport(validator, proxy_url=proxy_url)
             self._client = httpx.Client(transport=self._transport)
 
     @contextmanager

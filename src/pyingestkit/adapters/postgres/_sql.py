@@ -165,6 +165,98 @@ def _dedup_index_name(schema: str | None) -> str:
     return f"ix_pyingest_target_loads_{schema or 'public'}_dedup"[:63]
 
 
+def _quote_ident(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def render_ledger_ddl_sql() -> str:
+    """Render portable idempotent PostgreSQL DDL for RFC-001 lifecycle ledger tables."""
+    return (
+        "CREATE TABLE IF NOT EXISTS pyingestkit_v2_publication_operation (\n"
+        "    operation_id VARCHAR(36) PRIMARY KEY,\n"
+        "    dataset_id VARCHAR(512) NOT NULL,\n"
+        "    intent_fingerprint VARCHAR(71) NOT NULL,\n"
+        "    requested_at TIMESTAMPTZ NOT NULL,\n"
+        "    intent_payload TEXT NOT NULL,\n"
+        "    terminal_event_type VARCHAR(64),\n"
+        "    resolved_at TIMESTAMPTZ\n"
+        ");\n"
+        "CREATE INDEX IF NOT EXISTS ix_pyingestkit_v2_publication_operation_dataset_id "
+        "ON pyingestkit_v2_publication_operation (dataset_id);\n\n"
+        "CREATE TABLE IF NOT EXISTS pyingestkit_v2_publication_event (\n"
+        "    sequence_id BIGSERIAL PRIMARY KEY,\n"
+        "    event_id VARCHAR(512) NOT NULL UNIQUE,\n"
+        "    operation_id VARCHAR(36) REFERENCES pyingestkit_v2_publication_operation (operation_id),\n"
+        "    dataset_id VARCHAR(512) NOT NULL,\n"
+        "    event_type VARCHAR(64) NOT NULL,\n"
+        "    occurred_at TIMESTAMPTZ NOT NULL,\n"
+        "    event_payload TEXT NOT NULL\n"
+        ");\n"
+        "CREATE INDEX IF NOT EXISTS ix_pyingestkit_v2_publication_event_operation_id "
+        "ON pyingestkit_v2_publication_event (operation_id);\n"
+        "CREATE INDEX IF NOT EXISTS ix_pyingestkit_v2_publication_event_dataset_id "
+        "ON pyingestkit_v2_publication_event (dataset_id);\n\n"
+        "CREATE TABLE IF NOT EXISTS pyingestkit_v2_version_hold (\n"
+        "    hold_id VARCHAR(512) PRIMARY KEY,\n"
+        "    dataset_id VARCHAR(512) NOT NULL,\n"
+        "    version_id VARCHAR(512) NOT NULL,\n"
+        "    held_at TIMESTAMPTZ NOT NULL,\n"
+        "    released_at TIMESTAMPTZ,\n"
+        "    reason TEXT\n"
+        ");\n"
+        "CREATE INDEX IF NOT EXISTS ix_pyingestkit_v2_version_hold_dataset_id "
+        "ON pyingestkit_v2_version_hold (dataset_id);\n\n"
+        "CREATE TABLE IF NOT EXISTS pyingestkit_v2_replay_lineage (\n"
+        "    lineage_id VARCHAR(64) PRIMARY KEY,\n"
+        "    source_run_id VARCHAR(64) NOT NULL,\n"
+        "    replay_run_id VARCHAR(64) NOT NULL,\n"
+        "    dataset_id VARCHAR(512) NOT NULL,\n"
+        "    version_id VARCHAR(512) NOT NULL,\n"
+        "    origin_raw_checksum VARCHAR(128) NOT NULL,\n"
+        "    replay_raw_checksum VARCHAR(128) NOT NULL,\n"
+        "    matched BOOLEAN NOT NULL,\n"
+        "    replayed_at TIMESTAMPTZ NOT NULL,\n"
+        "    published BOOLEAN NOT NULL DEFAULT FALSE\n"
+        ");\n"
+        "CREATE INDEX IF NOT EXISTS ix_pyingestkit_v2_replay_lineage_source_run_id "
+        "ON pyingestkit_v2_replay_lineage (source_run_id);\n"
+        "CREATE INDEX IF NOT EXISTS ix_pyingestkit_v2_replay_lineage_replay_run_id "
+        "ON pyingestkit_v2_replay_lineage (replay_run_id);\n"
+        "CREATE INDEX IF NOT EXISTS ix_pyingestkit_v2_replay_lineage_dataset_id "
+        "ON pyingestkit_v2_replay_lineage (dataset_id);"
+    )
+
+
+def render_target_audit_ddl_sql(schema: str | None = "public") -> str:
+    """Render portable idempotent DDL for _pyingest_target_loads without requiring psycopg."""
+    table_ident = (
+        f"{_quote_ident(schema)}.{_quote_ident('_pyingest_target_loads')}"
+        if schema is not None
+        else _quote_ident("_pyingest_target_loads")
+    )
+    index_ident = _quote_ident(_dedup_index_name(schema))
+    return (
+        f"CREATE TABLE IF NOT EXISTS {table_ident} (\n"
+        "    load_id VARCHAR(36) PRIMARY KEY,\n"
+        "    target_id VARCHAR(128) NOT NULL,\n"
+        "    destination VARCHAR(256) NOT NULL,\n"
+        "    dataset_id VARCHAR(128) NOT NULL,\n"
+        "    dataset_version_id VARCHAR(128) NOT NULL,\n"
+        "    ingestion_run_id VARCHAR(36) NOT NULL,\n"
+        "    mode VARCHAR(32) NOT NULL,\n"
+        "    rows_loaded INTEGER NOT NULL,\n"
+        "    status VARCHAR(32) NOT NULL,\n"
+        "    started_at TIMESTAMPTZ NOT NULL,\n"
+        "    completed_at TIMESTAMPTZ NOT NULL,\n"
+        "    reconciliation_fingerprint VARCHAR(64)\n"
+        ");\n"
+        f"ALTER TABLE {table_ident} "
+        "ADD COLUMN IF NOT EXISTS reconciliation_fingerprint VARCHAR(64);\n"
+        f"CREATE INDEX IF NOT EXISTS {index_ident} ON {table_ident} "
+        "(target_id, destination, dataset_version_id, mode);"
+    )
+
+
 def build_metadata_ready_sql(schema: str | None = "public") -> Any:
     """Check, without taking any DDL lock, that the audit table is complete."""
     if sql is None:
