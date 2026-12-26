@@ -384,19 +384,6 @@ class HttpSourceConnector:
                 summary="HTTP acquisition requires the HTTPX transport dependency.",
             )
 
-        try:
-            headers = self._credential_headers(request, client)
-        except (TypeError, ValueError):
-            if owns_client:
-                self._close_client(client)
-            return self._failed(
-                request,
-                code="acquisition.http.credential_resolution_failed",
-                category=FailureCategory.AUTHENTICATION,
-                retryability=Retryability.NON_RETRYABLE,
-                summary="HTTP credentials could not be resolved into request headers.",
-            )
-
         persisted_names = self._policy._persisted_query_names
         requested_url, _ = _sanitize_url_for_persistence(request.source.locator, persisted_names)
         current_url = request.source.locator
@@ -410,6 +397,10 @@ class HttpSourceConnector:
         oauth_refreshed = False
 
         try:
+            headers, header_failure = self._resolve_initial_headers(request, client)
+            if header_failure is not None:
+                return header_failure
+
             while True:
                 response, attempts = self._send_with_retry(
                     client,
@@ -625,6 +616,65 @@ class HttpSourceConnector:
             diagnostics=(diagnostic,),
         )
 
+    def _resolve_initial_headers(
+        self,
+        request: AcquisitionRequest,
+        client: HttpClientV2,
+    ) -> tuple[tuple[tuple[str, str], ...], AcquisitionResult | None]:
+        """Resolve credentials inside the acquisition try/finally block without leaking errors."""
+        try:
+            return self._credential_headers(request, client), None
+        except (TypeError, ValueError):
+            return (), self._failed(
+                request,
+                code="acquisition.http.credential_resolution_failed",
+                category=FailureCategory.AUTHENTICATION,
+                retryability=Retryability.NON_RETRYABLE,
+                summary="HTTP credentials could not be resolved into request headers.",
+            )
+        except SsrfSecurityError as exc:
+            return (), self._failed(
+                request,
+                code="acquisition.http.oauth_ssrf_blocked",
+                category=FailureCategory.AUTHORIZATION,
+                retryability=Retryability.NON_RETRYABLE,
+                summary=f"OAuth token endpoint violates anti-SSRF policy: {exc}",
+            )
+        except HttpTimeoutErrorV2:
+            return (), self._failed(
+                request,
+                code="acquisition.http.oauth_timeout",
+                category=FailureCategory.TIMEOUT,
+                retryability=Retryability.RETRYABLE,
+                summary="OAuth token acquisition timed out before sending the target request.",
+                uncertainty=OutcomeUncertainty.KNOWN,
+            )
+        except HttpResponseTooLargeErrorV2:
+            return (), self._failed(
+                request,
+                code="acquisition.http.oauth_response_too_large",
+                category=FailureCategory.RESOURCE_EXHAUSTED,
+                retryability=Retryability.NON_RETRYABLE,
+                summary="OAuth token endpoint response exceeded the configured byte limit.",
+            )
+        except OAuthError:
+            return (), self._failed(
+                request,
+                code="acquisition.http.oauth_failed",
+                category=FailureCategory.AUTHENTICATION,
+                retryability=Retryability.NON_RETRYABLE,
+                summary="OAuth token acquisition failed before sending the target request.",
+            )
+        except HttpTransportErrorV2:
+            return (), self._failed(
+                request,
+                code="acquisition.http.oauth_transport",
+                category=FailureCategory.EXTERNAL_PROVIDER,
+                retryability=Retryability.RETRYABLE,
+                summary="HTTP transport failed during OAuth token acquisition.",
+                uncertainty=OutcomeUncertainty.KNOWN,
+            )
+
     def _credential_headers(
         self,
         request: AcquisitionRequest,
@@ -634,6 +684,10 @@ class HttpSourceConnector:
         if credential is None:
             return ()
         if self._oauth_manager is not None:
+            token_url = getattr(self._oauth_manager.provider, "token_url", None)
+            if isinstance(token_url, str) and not self._policy.allow_http:
+                if urlsplit(token_url).scheme.lower() != "https":
+                    raise ValueError("OAuth token_url requires HTTPS unless allow_http is enabled.")
             return (self._oauth_manager.get_authorization_header(client),)
         if self._credential_resolver is None:
             raise ValueError(
