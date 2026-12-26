@@ -277,7 +277,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="releases/v2.2.0/" class="md-tabs__link">
+        <a href="releases/v2.2.1/" class="md-tabs__link">
           
   
   
@@ -786,6 +786,8 @@
       
         
       
+        
+      
     
     
     
@@ -838,6 +840,34 @@
   
   
     <li class="md-nav__item">
+      <a href="releases/v2.2.1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stable release 2.2.1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="releases/v2.2.0/" class="md-nav__link">
         
   
@@ -845,7 +875,7 @@
   <span class="md-ellipsis">
     
   
-    Stable release 2.2.0
+    Historical release 2.2.0
   
 
     
@@ -3125,7 +3155,7 @@
 <p>PyIngestKit is a focused framework for acquiring external data, preserving durable RAW evidence, decoding and validating it, creating immutable dataset versions, and publishing or materializing them explicitly.</p>
 <div class="admonition success">
 <p class="admonition-title">Stable release</p>
-<p>The current stable release is <strong>PyIngestKit 2.2.0 / LOT-37</strong>. It consolidates the production-grade capabilities (CLI <code>pik</code>, PostgreSQL staging UPSERT/MERGE, anti-SSRF HTTP &amp; OAuth 2.0, strict replay traceability, OIDC supply-chain publishing) while preserving the exact 2.0 root, <code>IngestionRuntime.run(...)</code>, provider Protocols and 2.1 governance contracts.</p>
+<p>The current stable release is <strong>PyIngestKit 2.2.1 / LOT-37</strong>. It consolidates the production-grade capabilities (CLI <code>pik</code>, PostgreSQL staging UPSERT/MERGE, anti-SSRF HTTP &amp; OAuth 2.0, strict replay traceability, OIDC supply-chain publishing) while preserving the exact 2.0 root, <code>IngestionRuntime.run(...)</code>, provider Protocols and 2.1 governance contracts.</p>
 </div>
 <div class="admonition info">
 <p class="admonition-title">2.x governance &amp; production</p>
@@ -3164,7 +3194,7 @@
 <li>explicit V1 → V2 semantic migration rather than compatibility aliases;</li>
 <li>additive 2.1 lifecycle governance with durable ledgers, CAS publication, retention/holds, guarded GC and rollback.</li>
 </ul>
-<p>See the <a href="releases/v2.2.0/">2.2 release notes</a>, <a href="reference/provider-compatibility-v2/">provider compatibility matrix</a> and <a href="releases/v2.1.0-qualification/">stable qualification</a>.</p>
+<p>See the <a href="releases/v2.2.1/">2.2 release notes</a>, <a href="reference/provider-compatibility-v2/">provider compatibility matrix</a> and <a href="releases/v2.1.0-qualification/">stable qualification</a>.</p>
 <h2 id="start-here">Start here</h2>
 <h3 id="new-2x-users">New 2.x users</h3>
 <ol>
@@ -3178,6 +3208,7 @@
 <p>Use the <a href="guides/migrate-v1-to-v2/">V1 → V2 migration guide</a> to inventory V1 dependencies, convert supported persisted semantics, rebuild ingestion around <code>IngestionRuntime.run(...)</code>, and verify RAW, DatasetVersion and replay behavior.</p>
 <h3 id="qualification-and-release-evidence">Qualification and release evidence</h3>
 <ul>
+<li><a href="releases/v2.2.1/">PyIngestKit 2.2.1 release notes</a></li>
 <li><a href="releases/v2.1.0/">PyIngestKit 2.1.0 release notes</a></li>
 <li><a href="releases/v2.1.0-qualification/">2.1 stable qualification</a></li>
 <li><a href="releases/v2.1.0-evidence/">2.1 auditable qualification evidence</a></li>
@@ -3214,8 +3245,7 @@
 <p>The online documentation is versioned with <strong>Mike</strong>:</p>
 <ul>
 <li><code>latest</code> follows the maintained <strong>2.x</strong> documentation;</li>
-<li><code>2.1</code> is the current maintained PyIngestKit 2.x documentation line;</li>
-<li><code>2.0</code> preserves the prior stable 2.0 documentation line;</li>
+<li><code>2.0</code> holds the maintained documentation of every 2.x release, and is what <code>latest</code> points to;</li>
 <li><code>1.0</code> preserves the historical V1 stable documentation line.</li>
 </ul>
 
