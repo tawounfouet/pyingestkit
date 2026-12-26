@@ -82,3 +82,9 @@ Dataset snapshot format at `snapshot_version = "1"`. Portable diff reports are f
 - [ADR-057 — V1 operational surfaces are frozen by explicit behavioral contracts](ADR-057-v1-operational-surfaces-stability.md)
 - [ADR-058 — V1 readiness is demonstrated by representative pilots and executable documentation contracts](ADR-058-v1-pilot-qualification-and-documentation.md)
 - [ADR-059 — V1 RC1 is a real package candidate and must upgrade the immutable V0.6 baseline](ADR-059-v1-release-candidate-packaging-and-upgrade-qualification.md)
+- [ADR-060 - V1.0.0 stable is a promotion of the qualified RC1 contract](ADR-060-v1-stable-release-governance.md)
+
+## V2 Repository & Release Governance
+
+- [ADR-061 - Trunk-Based Branching Model and No Permanent `develop` Branch](ADR-061-trunk-based-branching-and-no-develop-branch.md)
+- [ADR-062 - `main` Branch Protection Matrix and Immutable Release Tags](ADR-062-main-branch-protection-and-immutable-release-tags.md)
