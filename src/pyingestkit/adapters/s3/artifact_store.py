@@ -83,6 +83,7 @@ class S3ArtifactStoreV2:
             bucket=bucket,
             prefix=prefix,
             client=resolved_client,
+            client_policy=client_policy,
         )
 
     @property

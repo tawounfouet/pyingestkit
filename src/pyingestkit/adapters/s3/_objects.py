@@ -151,6 +151,7 @@ class S3ObjectIOV2:
         bucket: str,
         prefix: str,
         client: S3ClientV2,
+        client_policy: S3ClientPolicy | None = None,
     ) -> None:
         normalized_bucket = bucket.strip()
         if not normalized_bucket or any(char.isspace() for char in normalized_bucket):
@@ -165,6 +166,7 @@ class S3ObjectIOV2:
         self.bucket = normalized_bucket
         self.prefix = normalized_prefix
         self.client = client
+        self.client_policy = client_policy or S3ClientPolicy()
 
     def key(self, *parts: str) -> str:
         safe: list[str] = []
@@ -198,6 +200,17 @@ class S3ObjectIOV2:
     ) -> bool:
         if self.head(key) is not None:
             return False
+        if (
+            len(content) >= self.client_policy.multipart_threshold_bytes
+            and self._supports_multipart()
+        ):
+            return self.put_create_once_multipart(
+                key,
+                content,
+                kind=kind,
+                content_type=content_type,
+                chunk_bytes=self.client_policy.multipart_chunk_bytes,
+            )
         digest = hashlib.sha256(content).hexdigest()
         request: dict[str, Any] = {
             "Bucket": self.bucket,
@@ -218,6 +231,85 @@ class S3ObjectIOV2:
                 return False
             raise RuntimeError("Unable to create immutable S3 object.") from exc
         return True
+
+    def _supports_multipart(self) -> bool:
+        return all(
+            callable(getattr(self.client, name, None))
+            for name in (
+                "create_multipart_upload",
+                "upload_part",
+                "complete_multipart_upload",
+                "abort_multipart_upload",
+            )
+        )
+
+    def put_create_once_multipart(
+        self,
+        key: str,
+        content: bytes,
+        *,
+        kind: str,
+        content_type: str | None = None,
+        chunk_bytes: int | None = None,
+    ) -> bool:
+        """Upload a large immutable object using S3 multipart upload with abort-on-error."""
+        if self.head(key) is not None:
+            return False
+        if not self._supports_multipart():
+            raise S3ConditionalWriteCapabilityErrorV2(
+                "S3 client does not support multipart upload operations."
+            )
+        part_size = chunk_bytes or self.client_policy.multipart_chunk_bytes
+        digest = hashlib.sha256(content).hexdigest()
+        create_kwargs: dict[str, Any] = {
+            "Bucket": self.bucket,
+            "Key": key,
+            "Metadata": {
+                "pyingestkit-sha256": digest,
+                "pyingestkit-kind": kind,
+            },
+        }
+        if content_type is not None:
+            create_kwargs["ContentType"] = content_type
+
+        client_any: Any = self.client
+        upload_id: str | None = None
+        try:
+            created = client_any.create_multipart_upload(**create_kwargs)
+            upload_id = str(created["UploadId"])
+            parts: list[dict[str, Any]] = []
+            part_number = 1
+            for offset in range(0, len(content), part_size):
+                chunk = content[offset : offset + part_size]
+                resp = client_any.upload_part(
+                    Bucket=self.bucket,
+                    Key=key,
+                    UploadId=upload_id,
+                    PartNumber=part_number,
+                    Body=chunk,
+                )
+                parts.append({"PartNumber": part_number, "ETag": resp["ETag"]})
+                part_number += 1
+
+            client_any.complete_multipart_upload(
+                Bucket=self.bucket,
+                Key=key,
+                UploadId=upload_id,
+                MultipartUpload={"Parts": parts},
+                IfNoneMatch="*",
+            )
+            return True
+        except Exception as exc:  # noqa: BLE001 - optional provider boundary
+            if upload_id is not None:
+                with suppress(Exception):
+                    client_any.abort_multipart_upload(
+                        Bucket=self.bucket,
+                        Key=key,
+                        UploadId=upload_id,
+                    )
+            if _error_code(exc) in {"412", "PreconditionFailed"}:
+                return False
+            raise RuntimeError("Unable to complete multipart S3 upload.") from exc
 
     def put_replace(
         self,

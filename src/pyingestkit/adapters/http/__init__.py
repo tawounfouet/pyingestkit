@@ -12,6 +12,14 @@ from pyingestkit.adapters.http.oauth import (
     OAuthTokenProvider,
     RefreshTokenOAuthProvider,
 )
+from pyingestkit.adapters.http.pagination import (
+    HttpPaginationPolicy,
+    HttpPaginationStrategy,
+    JsonCursorPagination,
+    LinkHeaderPagination,
+    OffsetLimitPagination,
+    PaginatedHttpSourceConnector,
+)
 from pyingestkit.adapters.http.source import (
     HttpAccessPolicy,
     HttpCredentialResolverV2,
@@ -32,16 +40,22 @@ __all__ = [
     "HttpAccessPolicy",
     "HttpClientV2",
     "HttpCredentialResolverV2",
+    "HttpPaginationPolicy",
+    "HttpPaginationStrategy",
     "HttpRequestV2",
     "HttpResponseTooLargeErrorV2",
     "HttpResponseV2",
     "HttpSourceConnector",
     "HttpTimeoutErrorV2",
     "HttpTransportErrorV2",
+    "JsonCursorPagination",
+    "LinkHeaderPagination",
     "OAuthError",
     "OAuthToken",
     "OAuthTokenManager",
     "OAuthTokenProvider",
+    "OffsetLimitPagination",
+    "PaginatedHttpSourceConnector",
     "RefreshTokenOAuthProvider",
     "SsrfSecurityError",
 ]

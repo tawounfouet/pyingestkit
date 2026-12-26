@@ -580,6 +580,9 @@ class HttpSourceConnector:
         last_modified = response.header("last-modified")
         if last_modified is not None:
             metadata.append(("last_modified", last_modified))
+        link_header = response.header("link")
+        if link_header is not None:
+            metadata.append(("link", link_header))
         if redacted_query_count:
             metadata.append(("redacted_query_fields", str(redacted_query_count)))
 

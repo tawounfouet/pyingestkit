@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import csv
 import io
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from itertools import chain
+from typing import IO, BinaryIO, cast
 
 from pyingestkit.domain.decoding.models import (
     DecodedRecord,
@@ -20,6 +22,7 @@ from pyingestkit.ports.decoders import (
     DecoderCapability,
     DecoderDescriptor,
 )
+from pyingestkit.ports.streaming import RecordBatch, VerifiedHashStream
 
 from ._common import (
     DecodeDataError,
@@ -118,6 +121,86 @@ class CsvDecoder:
                 category=FailureCategory.VALIDATION,
                 summary=str(exc),
             )
+
+    def decode_batches(
+        self,
+        stream: BinaryIO,
+        *,
+        expected_sha256: str,
+        batch_size: int = 10_000,
+    ) -> Iterator[RecordBatch]:
+        """Yield bounded RecordBatch chunks from a binary CSV stream with SHA-256 verification."""
+        if not isinstance(batch_size, int) or batch_size < 1:
+            raise ValueError("CsvDecoder decode_batches batch_size must be >= 1.")
+        verified = VerifiedHashStream(stream, expected_sha256=expected_sha256)
+        encoding = self._config.encoding.encoding
+        if self._config.encoding.allow_utf8_bom and encoding.lower().replace("_", "-") in {
+            "utf-8",
+            "utf8",
+        }:
+            encoding = "utf-8-sig"
+        text_stream = io.TextIOWrapper(
+            cast(IO[bytes], verified),
+            encoding=encoding,
+            errors=self._config.encoding.errors.value,
+            newline="",
+        )
+        try:
+            reader = csv.reader(
+                text_stream,
+                delimiter=self._config.delimiter,
+                quotechar=self._config.quotechar,
+                escapechar=self._config.escapechar,
+                strict=True,
+            )
+            try:
+                first = next(reader)
+            except StopIteration:
+                verified.verify()
+                return
+
+            if self._config.header:
+                headers = tuple(first)
+                _validate_headers(headers, self._config.limits)
+                initial_rows: tuple[list[str], ...] = ()
+            else:
+                _validate_row_width(first, self._config.limits)
+                headers = tuple(f"column_{index}" for index in range(1, len(first) + 1))
+                initial_rows = (first,)
+
+            batch: list[DecodedRecord] = []
+            batch_index = 0
+            total_rows = 0
+            for row in chain(initial_rows, reader):
+                _validate_row(row, headers, self._config.limits)
+                total_rows += 1
+                if total_rows > self._config.limits.max_rows:
+                    raise DecodeLimitError(f"CSV exceeds max_rows={self._config.limits.max_rows}.")
+                batch.append(
+                    DecodedRecord(
+                        tuple((name, value) for name, value in zip(headers, row, strict=True))
+                    )
+                )
+                if len(batch) >= batch_size:
+                    records = tuple(batch)
+                    yield RecordBatch(
+                        batch_index=batch_index,
+                        records=records,
+                        schema=build_schema(records, preferred_order=headers),
+                    )
+                    batch.clear()
+                    batch_index += 1
+
+            verified.verify()
+            if batch:
+                records = tuple(batch)
+                yield RecordBatch(
+                    batch_index=batch_index,
+                    records=records,
+                    schema=build_schema(records, preferred_order=headers),
+                )
+        finally:
+            text_stream.detach()
 
 
 def _decode_csv_bytes(
